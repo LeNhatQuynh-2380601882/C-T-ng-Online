@@ -1,3 +1,25 @@
+# Node / Frontend (CoTuong.Web)
 node_modules/
+dist/
+.vite/
+*.local
+
+# .NET 8 (CoTuong.Api, CoTuong.Engine, CoTuong.Data, Tests)
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+TestResults/
+
+# Environment & Secrets
 .env
+.env.*
+appsettings.Development.Local.json
+
+# OS / IDE
 .DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

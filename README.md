@@ -1,15 +1,15 @@
-# Hệ Thống Cờ Tướng Online (Real-time Xiangqi)
+# Hệ Thống Cờ Tướng Online (Co Tuong Online)
 
-Dự án mô phỏng hệ thống Cờ Tướng Online thời gian thực sử dụng WebSocket.
+Dự án môn **MAN104 — Quản lý dự án CNTT** (SpaceX Team).
 
-## Cấu trúc dự án
-- `/server`: Node.js + Express + Socket.io (Quản lý phòng, đồng bộ nước đi, kiểm tra luật).
-- `/client`: Giao diện bàn cờ 9x10 tương tác trực tiếp.
+## Công nghệ (theo ADR-001 & CT-18)
+- **Frontend (`CoTuong.Web`)**: React + Vite, Axios, `@microsoft/signalr`
+- **Backend (`CoTuong.Api`)**: ASP.NET Core Web API (.NET 8), JWT Bearer, SignalR (`GameHub`, `ChatHub`)
+- **Engine (`CoTuong.Engine`)**: C# Class Library (luật cờ tướng, FEN, AI Minimax + Alpha-Beta) + xUnit (`CoTuong.Engine.Tests`)
+- **Database (`CoTuong.Data`)**: Entity Framework Core (Code-First) + SQL Server
+- **Video call**: WebRTC P2P (signaling qua `ChatHub`, STUN công cộng)
 
-## Hướng dẫn chạy Local
-1. Mở terminal tại thư mục `server`:
-   ```bash
-   npm install
-   npm start
-   ```
-2. Mở file `client/index.html` trên trình duyệt (mở 2 tab để test 2 người chơi).
+## Tài liệu dự án
+- **Confluence**: https://cotuong-spacex.atlassian.net/wiki/spaces/CT/overview
+- **Jira Board**: https://cotuong-spacex.atlassian.net/jira/software/projects/CT/boards/4
+- **Quy ước Git / Branch / Commit / PR**: xem [CONTRIBUTING.md](./CONTRIBUTING.md)
