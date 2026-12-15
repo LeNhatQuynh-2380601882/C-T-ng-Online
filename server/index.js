@@ -4,9 +4,19 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 const { rooms, joinOrCreateRoom } = require('./roomManager');
 const { isValidMove } = require('./gameEngine');
+const { ping } = require('./db');
 
 const app = express();
 app.use(cors());
+app.get('/api/health', async (req, res) => {
+  try {
+    const db = await ping();
+    res.json({ status: 'UP', db });
+  } catch (err) {
+    console.error('Health check loi:', err.message);
+    res.status(503).json({ status: 'DOWN', db: 0 });
+  }
+});
 
 const server = http.createServer(app);
 const io = new Server(server, {
