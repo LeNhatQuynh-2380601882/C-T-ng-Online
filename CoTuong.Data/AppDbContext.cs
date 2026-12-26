@@ -25,17 +25,20 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Room>(e =>
         {
             e.ToTable("Rooms");
-            e.Property(r => r.Name).HasMaxLength(50).IsRequired();
-            e.Property(r => r.PasswordHash).HasMaxLength(100).IsRequired(false);
-            e.Property(r => r.ColorMode).HasMaxLength(10).IsRequired().HasDefaultValue("RANDOM");
-            e.HasCheckConstraint("CK_Rooms_ColorMode", "[ColorMode] IN ('RED','BLACK','RANDOM')");
             e.HasCheckConstraint("CK_Rooms_Status", "[Status] IN ('WAITING','PLAYING','CLOSED')");
             e.HasCheckConstraint("CK_Rooms_HostGuest", "[GuestId] IS NULL OR [GuestId] <> [HostId]");
+            e.HasCheckConstraint("CK_Rooms_ColorMode", "[ColorMode] IN ('RED','BLACK','RANDOM')");
             e.HasKey(r => r.Id);
+            e.Property(r => r.Name).HasMaxLength(50).IsRequired();
             e.Property(r => r.Code).HasMaxLength(8).IsRequired();
             e.HasIndex(r => r.Code).IsUnique();
+            e.Property(r => r.PasswordHash).HasMaxLength(100).IsRequired(false);
+            e.Property(r => r.ColorMode).HasMaxLength(10).IsRequired().HasDefaultValue("RANDOM");
             e.Property(r => r.Status).HasMaxLength(10).IsRequired().HasDefaultValue("WAITING");
+            e.Property(r => r.HostReady).HasDefaultValue(false);
+            e.Property(r => r.GuestReady).HasDefaultValue(false);
             e.Property(r => r.CreatedAt).HasColumnType("datetimeoffset").HasDefaultValueSql("SYSDATETIMEOFFSET()");
+            e.Property(r => r.LastActivityAt).HasColumnType("datetimeoffset").HasDefaultValueSql("SYSDATETIMEOFFSET()");
             e.HasOne(r => r.Host).WithMany().HasForeignKey(r => r.HostId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(r => r.Guest).WithMany().HasForeignKey(r => r.GuestId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(r => r.Status);

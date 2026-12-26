@@ -56,11 +56,26 @@ namespace CoTuong.Data.Migrations
                     b.Property<long?>("GuestId")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("GuestReady")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<long>("HostId")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("HostReady")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("IsPrivate")
                         .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("LastActivityAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SYSDATETIMEOFFSET()");
 
                     b.Property<string>("Name")
                         .IsRequired()
