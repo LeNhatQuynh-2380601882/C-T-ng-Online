@@ -15,7 +15,6 @@ public class RoomController : ControllerBase
 
     public RoomController(AppDbContext db) => _db = db;
 
-    // POST /api/rooms → tạo phòng (SPAC-14b)
     [HttpPost]
     public async Task<IActionResult> CreateRoom([FromBody] CreateRoomRequest req)
     {
@@ -48,6 +47,7 @@ public class RoomController : ControllerBase
         do { code = GenerateCode(); }
         while (await _db.Rooms.AnyAsync(r => r.Code == code));
 
+        var now = DateTimeOffset.UtcNow;
         var room = new Room
         {
             Code = code,
@@ -60,7 +60,8 @@ public class RoomController : ControllerBase
             AllowVideoChat = req.AllowVideoChat,
             HostId = req.HostUserId,
             Status = "WAITING",
-            CreatedAt = DateTimeOffset.UtcNow
+            CreatedAt = now,
+            LastActivityAt = now
         };
 
         _db.Rooms.Add(room);
@@ -69,7 +70,6 @@ public class RoomController : ControllerBase
         return CreatedAtAction(nameof(GetRoom), new { code = room.Code }, ToResponse(room, host, null));
     }
 
-    // GET /api/rooms → danh sách phòng công khai còn trống (SPAC-14b)
     [HttpGet]
     public async Task<IActionResult> GetRooms([FromQuery] string? search, [FromQuery] int? time)
     {
@@ -89,7 +89,6 @@ public class RoomController : ControllerBase
         return Ok(rooms.Select(r => ToResponse(r, r.Host, r.Guest)));
     }
 
-    // POST /api/rooms/{code}/join → tham gia (giữ + thêm kiểm tra mật khẩu)
     [HttpPost("{code}/join")]
     public async Task<IActionResult> JoinRoom(string code, [FromBody] JoinRoomRequest req)
     {
@@ -117,14 +116,179 @@ public class RoomController : ControllerBase
             return BadRequest(new { error = "Khong the tham gia phong cua minh" });
 
         room.GuestId = req.GuestUserId;
-        room.Status = "PLAYING";
+        room.Status = "WAITING";
+        room.LastActivityAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync();
 
         var host = await _db.Users.FindAsync(room.HostId);
         return Ok(ToResponse(room, host, guest));
     }
 
-    // GET /api/rooms/{code}
+    // POST /api/rooms/{code}/ready → đặt/hủy sẵn sàng (SPAC-14c)
+    [HttpPost("{code}/ready")]
+    public async Task<IActionResult> SetReady(string code, [FromBody] ReadyRequest req)
+    {
+        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Code == code);
+        if (room is null) return NotFound(new { error = "Phong khong ton tai" });
+        if (room.Status != "WAITING")
+            return Conflict(new { error = "Chi dat san sang khi dang cho doi thu" });
+
+        if (req.UserId == room.HostId)
+            room.HostReady = req.Ready;
+        else if (req.UserId == room.GuestId)
+            room.GuestReady = req.Ready;
+        else
+            return Forbid();
+
+        room.LastActivityAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var host = await _db.Users.FindAsync(room.HostId);
+        var guest = room.GuestId is null ? null : await _db.Users.FindAsync(room.GuestId);
+        return Ok(ToResponse(room, host, guest));
+    }
+
+    // POST /api/rooms/{code}/start → host bắt đầu khi cả 2 sẵn sàng
+    [HttpPost("{code}/start")]
+    public async Task<IActionResult> StartGame(string code, [FromBody] StartRequest req)
+    {
+        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Code == code);
+        if (room is null) return NotFound(new { error = "Phong khong ton tai" });
+        if (room.HostId != req.HostUserId)
+            return Forbid();
+        if (room.Status != "WAITING")
+            return Conflict(new { error = "Ván đấu đã bắt đầu" });
+        if (room.GuestId is null)
+            return BadRequest(new { error = "Chưa đủ 2 người chơi" });
+        if (!room.HostReady || !room.GuestReady)
+            return BadRequest(new { error = "Cả 2 người chơi phải sẵn sàng" });
+
+        room.Status = "PLAYING";
+        room.LastActivityAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var host = await _db.Users.FindAsync(room.HostId);
+        var guest = await _db.Users.FindAsync(room.GuestId);
+        return Ok(ToResponse(room, host, guest));
+    }
+
+    // POST /api/rooms/{code}/leave → rời phòng, host rời thì chuyển chủ
+    [HttpPost("{code}/leave")]
+    public async Task<IActionResult> LeaveRoom(string code, [FromBody] LeaveRequest req)
+    {
+        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Code == code);
+        if (room is null) return NotFound(new { error = "Phong khong ton tai" });
+        if (room.Status == "PLAYING")
+            return Conflict(new { error = "Không thể rời khi đang thi đấu" });
+
+        if (req.UserId == room.GuestId)
+        {
+            room.GuestId = null;
+            room.GuestReady = false;
+            room.Status = "WAITING";
+        }
+        else if (req.UserId == room.HostId)
+        {
+            if (room.GuestId is long g)
+            {
+                room.HostId = g;
+                room.GuestId = null;
+                room.HostReady = false;
+                room.GuestReady = false;
+                room.Status = "WAITING";
+            }
+            else
+            {
+                room.Status = "CLOSED";
+            }
+        }
+        else
+        {
+            return Forbid();
+        }
+
+        room.LastActivityAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var host = await _db.Users.FindAsync(room.HostId);
+        var guest = room.GuestId is null ? null : await _db.Users.FindAsync(room.GuestId);
+        return Ok(ToResponse(room, host, guest));
+    }
+
+    // PUT /api/rooms/{code} → host đổi info, reset cả 2 sẵn sàng
+    [HttpPut("{code}")]
+    public async Task<IActionResult> UpdateRoom(string code, [FromBody] UpdateRoomRequest req)
+    {
+        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Code == code);
+        if (room is null) return NotFound(new { error = "Phong khong ton tai" });
+        if (room.HostId != req.HostUserId)
+            return Forbid();
+        if (room.Status == "PLAYING")
+            return Conflict(new { error = "Không đổi thông tin khi đang thi đấu" });
+
+        if (string.IsNullOrWhiteSpace(req.Name) || req.Name.Length < 5 || req.Name.Length > 50)
+            return BadRequest(new { error = "Ten phong phai tu 5-50 ky tu" });
+
+        var color = (req.ColorMode ?? "RANDOM").ToUpperInvariant();
+        if (color is not ("RED" or "BLACK" or "RANDOM"))
+            return BadRequest(new { error = "ColorMode phai la RED/BLACK/RANDOM" });
+
+        if (req.TimeControlMinutes is int t && t is not (5 or 10 or 15 or 30))
+            return BadRequest(new { error = "Thoi gian phai la 5/10/15/30 hoac null" });
+
+        room.Name = req.Name.Trim();
+        room.IsPrivate = req.IsPrivate;
+        room.TimeControlMinutes = req.TimeControlMinutes;
+        room.ColorMode = color;
+        room.AllowChat = req.AllowChat;
+        room.AllowVideoChat = req.AllowVideoChat;
+
+        if (req.IsPrivate)
+        {
+            if (!string.IsNullOrWhiteSpace(req.Password))
+            {
+                if (req.Password.Length < 4 || req.Password.Length > 16)
+                    return BadRequest(new { error = "Mat khau phong rieng phai tu 4-16 ky tu" });
+                room.PasswordHash = Sha256(req.Password);
+            }
+            else if (room.PasswordHash is null)
+            {
+                return BadRequest(new { error = "Phong rieng can mat khau" });
+            }
+        }
+        else
+        {
+            room.PasswordHash = null;
+        }
+
+        // Đổi info → reset sẵn sàng cả 2
+        room.HostReady = false;
+        room.GuestReady = false;
+        room.LastActivityAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var host = await _db.Users.FindAsync(room.HostId);
+        var guest = room.GuestId is null ? null : await _db.Users.FindAsync(room.GuestId);
+        return Ok(ToResponse(room, host, guest));
+    }
+
+    // POST /api/rooms/{code}/close → host đóng khi chưa đấu
+    [HttpPost("{code}/close")]
+    public async Task<IActionResult> CloseRoom(string code, [FromBody] CloseRequest req)
+    {
+        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Code == code);
+        if (room is null) return NotFound(new { error = "Phong khong ton tai" });
+        if (room.HostId != req.HostUserId)
+            return Forbid();
+        if (room.Status == "PLAYING")
+            return Conflict(new { error = "Không đóng khi đang thi đấu" });
+
+        room.Status = "CLOSED";
+        room.LastActivityAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync();
+        return Ok(new { message = "Phong da dong" });
+    }
+
     [HttpGet("{code}")]
     public async Task<IActionResult> GetRoom(string code)
     {
@@ -147,6 +311,8 @@ public class RoomController : ControllerBase
         ColorMode = r.ColorMode,
         AllowChat = r.AllowChat,
         AllowVideoChat = r.AllowVideoChat,
+        HostReady = r.HostReady,
+        GuestReady = r.GuestReady,
         HostUsername = host?.Username,
         GuestUsername = guest?.Username,
         Status = r.Status,
