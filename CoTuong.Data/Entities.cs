@@ -14,6 +14,13 @@ public class Room
 {
     public long Id { get; set; }
     public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public bool IsPrivate { get; set; }
+    public string? PasswordHash { get; set; }
+    public int? TimeControlMinutes { get; set; }   // null = không giới hạn
+    public string ColorMode { get; set; } = "RANDOM"; // RED/BLACK/RANDOM
+    public bool AllowChat { get; set; } = true;
+    public bool AllowVideoChat { get; set; } = false;
     public long HostId { get; set; }
     public long? GuestId { get; set; }
     public string Status { get; set; } = "WAITING";

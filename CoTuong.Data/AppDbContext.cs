@@ -25,6 +25,10 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Room>(e =>
         {
             e.ToTable("Rooms");
+            e.Property(r => r.Name).HasMaxLength(50).IsRequired();
+            e.Property(r => r.PasswordHash).HasMaxLength(100).IsRequired(false);
+            e.Property(r => r.ColorMode).HasMaxLength(10).IsRequired().HasDefaultValue("RANDOM");
+            e.HasCheckConstraint("CK_Rooms_ColorMode", "[ColorMode] IN ('RED','BLACK','RANDOM')");
             e.HasCheckConstraint("CK_Rooms_Status", "[Status] IN ('WAITING','PLAYING','CLOSED')");
             e.HasCheckConstraint("CK_Rooms_HostGuest", "[GuestId] IS NULL OR [GuestId] <> [HostId]");
             e.HasKey(r => r.Id);
