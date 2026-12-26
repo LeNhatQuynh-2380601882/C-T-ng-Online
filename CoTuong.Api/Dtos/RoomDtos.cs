@@ -68,3 +68,27 @@ public class RoomResponse
     public string Status { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+public class InviteRequest
+{
+    public long HostUserId { get; set; }
+    public long InviteeUserId { get; set; }
+}
+
+public class InviteActionRequest
+{
+    public long UserId { get; set; }
+}
+
+public class InviteResponse
+{
+    public long Id { get; set; }
+    public long RoomId { get; set; }
+    public string RoomCode { get; set; } = "";
+    public string RoomName { get; set; } = "";
+    public long InviteeId { get; set; }
+    public string? InviteeUsername { get; set; }
+    public string Status { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+}

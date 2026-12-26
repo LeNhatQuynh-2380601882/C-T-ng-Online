@@ -332,4 +332,134 @@ public class RoomController : ControllerBase
         return new string(Enumerable.Range(0, 6)
             .Select(_ => chars[rng.Next(chars.Length)]).ToArray());
     }
+        // POST /api/rooms/{code}/invite → gửi lời mời
+    [HttpPost("{code}/invite")]
+    public async Task<IActionResult> InvitePlayer(string code, [FromBody] InviteRequest req)
+    {
+        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Code == code);
+        if (room is null) return NotFound(new { error = "Phong khong ton tai" });
+        if (room.HostId != req.HostUserId) return Forbid();
+        if (room.Status != "WAITING") return Conflict(new { error = "Chi moi khi dang cho doi thu" });
+
+        var invitee = await _db.Users.FindAsync(req.InviteeUserId);
+        if (invitee is null) return NotFound(new { error = "Nguoi duoc moi khong ton tai" });
+
+        // Kiểm tra invitee chưa ở phòng khác
+        var inOtherRoom = await _db.Rooms.AnyAsync(r =>
+            (r.HostId == req.InviteeUserId || r.GuestId == req.InviteeUserId) && r.Status == "WAITING");
+        if (inOtherRoom) return BadRequest(new { error = "Nguoi nay da o phong khac" });
+
+        // Kiểm tra chưa mời trùng
+        var existing = await _db.RoomInvites.FirstOrDefaultAsync(i =>
+            i.RoomId == room.Id && i.InviteeId == req.InviteeUserId && i.Status == "PENDING");
+        if (existing is not null) return BadRequest(new { error = "Da gui loi moi roi" });
+
+        var invite = new RoomInvite
+        {
+            RoomId = room.Id,
+            InviteeId = req.InviteeUserId,
+            Status = "PENDING",
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+
+        _db.RoomInvites.Add(invite);
+        await _db.SaveChangesAsync();
+
+        return Ok(new InviteResponse
+        {
+            Id = invite.Id,
+            RoomId = room.Id,
+            RoomCode = room.Code,
+            RoomName = room.Name,
+            InviteeId = invitee.Id,
+            InviteeUsername = invitee.Username,
+            Status = invite.Status,
+            CreatedAt = invite.CreatedAt,
+            ExpiresAt = invite.CreatedAt.AddSeconds(60)
+        });
+    }
+
+    // GET /api/invites/pending?userId= → xem lời mời chờ
+    [HttpGet("/api/invites/pending")]
+    public async Task<IActionResult> GetPendingInvites([FromQuery] long userId)
+    {
+        var invites = await _db.RoomInvites
+            .Include(i => i.Room)
+            .Include(i => i.Invitee)
+            .Where(i => i.InviteeId == userId && i.Status == "PENDING" &&
+                        i.CreatedAt > DateTimeOffset.UtcNow.AddSeconds(-60))
+            .ToListAsync();
+
+        return Ok(invites.Select(i => new InviteResponse
+        {
+            Id = i.Id,
+            RoomId = i.RoomId,
+            RoomCode = i.Room?.Code ?? "",
+            RoomName = i.Room?.Name ?? "",
+            InviteeId = i.InviteeId,
+            InviteeUsername = i.Invitee?.Username,
+            Status = i.Status,
+            CreatedAt = i.CreatedAt,
+            ExpiresAt = i.CreatedAt.AddSeconds(60)
+        }));
+    }
+
+    // POST /api/invites/{id}/accept → chấp nhận, auto join (không cần mật khẩu)
+    [HttpPost("/api/invites/{id}/accept")]
+    public async Task<IActionResult> AcceptInvite(long id, [FromBody] InviteActionRequest req)
+    {
+        var invite = await _db.RoomInvites
+            .Include(i => i.Room)
+            .FirstOrDefaultAsync(i => i.Id == id);
+
+        if (invite is null) return NotFound(new { error = "Loi moi khong ton tai" });
+        if (invite.InviteeId != req.UserId) return Forbid();
+        if (invite.Status != "PENDING") return Conflict(new { error = "Loi moi da het han hoac da duoc phan hoi" });
+        if (invite.CreatedAt < DateTimeOffset.UtcNow.AddSeconds(-60))
+            return Conflict(new { error = "Loi moi het han sau 60 giay" });
+
+        var room = invite.Room!;
+        if (room.GuestId is not null) return Conflict(new { error = "Phong da day" });
+
+        invite.Status = "ACCEPTED";
+        room.GuestId = req.UserId;
+        room.Status = "WAITING";
+        room.LastActivityAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var host = await _db.Users.FindAsync(room.HostId);
+        var guest = await _db.Users.FindAsync(req.UserId);
+        return Ok(ToResponse(room, host, guest));
+    }
+
+    // POST /api/invites/{id}/decline → từ chối
+    [HttpPost("/api/invites/{id}/decline")]
+    public async Task<IActionResult> DeclineInvite(long id, [FromBody] InviteActionRequest req)
+    {
+        var invite = await _db.RoomInvites.FirstOrDefaultAsync(i => i.Id == id);
+        if (invite is null) return NotFound(new { error = "Loi moi khong ton tai" });
+        if (invite.InviteeId != req.UserId) return Forbid();
+        if (invite.Status != "PENDING") return Conflict(new { error = "Loi moi da het han" });
+
+        invite.Status = "DECLINED";
+        await _db.SaveChangesAsync();
+        return Ok(new { message = "Da tu choi loi moi" });
+    }
+
+    // POST /api/invites/{id}/cancel → host hủy lời mời
+    [HttpPost("/api/invites/{id}/cancel")]
+    public async Task<IActionResult> CancelInvite(long id, [FromBody] InviteActionRequest req)
+    {
+        var invite = await _db.RoomInvites
+            .Include(i => i.Room)
+            .FirstOrDefaultAsync(i => i.Id == id);
+
+        if (invite is null) return NotFound(new { error = "Loi moi khong ton tai" });
+        if (invite.Room!.HostId != req.UserId) return Forbid();
+        if (invite.Status != "PENDING") return Conflict(new { error = "Loi moi da het han" });
+
+        invite.Status = "DECLINED";
+        await _db.SaveChangesAsync();
+        return Ok(new { message = "Da huy loi moi" });
+    }
 }
