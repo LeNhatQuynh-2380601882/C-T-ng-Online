@@ -30,10 +30,23 @@ namespace CoTuong.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<bool>("AllowChat")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AllowVideoChat")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(8)
                         .HasColumnType("nvarchar(8)");
+
+                    b.Property<string>("ColorMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("RANDOM");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -46,12 +59,27 @@ namespace CoTuong.Data.Migrations
                     b.Property<long>("HostId")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("IsPrivate")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("PasswordHash")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)")
                         .HasDefaultValue("WAITING");
+
+                    b.Property<int?>("TimeControlMinutes")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -66,6 +94,8 @@ namespace CoTuong.Data.Migrations
 
                     b.ToTable("Rooms", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Rooms_ColorMode", "[ColorMode] IN ('RED','BLACK','RANDOM')");
+
                             t.HasCheckConstraint("CK_Rooms_HostGuest", "[GuestId] IS NULL OR [GuestId] <> [HostId]");
 
                             t.HasCheckConstraint("CK_Rooms_Status", "[Status] IN ('WAITING','PLAYING','CLOSED')");
