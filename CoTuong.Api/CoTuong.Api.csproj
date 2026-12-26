@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CoTuong.Data\CoTuong.Data.csproj" />
+    <ProjectReference Include="..\CoTuong.Engine\CoTuong.Engine.csproj" />
   </ItemGroup>
 
 </Project>
