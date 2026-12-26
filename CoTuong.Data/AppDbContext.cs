@@ -19,6 +19,13 @@ public class AppDbContext : DbContext
             e.Property(u => u.Username).HasMaxLength(30).IsRequired();
             e.HasIndex(u => u.Username).IsUnique();
             e.Property(u => u.PasswordHash).HasMaxLength(100).IsRequired();
+             e.Property(u => u.FullName).HasMaxLength(100);
+            e.Property(u => u.Email).HasMaxLength(100);
+            e.Property(u => u.Phone).HasMaxLength(20);
+            e.Property(u => u.Gender).HasMaxLength(10);
+            e.Property(u => u.AvatarUrl).HasMaxLength(500);
+            e.Property(u => u.IsVerified).HasDefaultValue(false);
+            e.HasIndex(u => u.Email);
             e.Property(u => u.CreatedAt).HasColumnType("datetimeoffset").HasDefaultValueSql("SYSDATETIMEOFFSET()");
         });
 
