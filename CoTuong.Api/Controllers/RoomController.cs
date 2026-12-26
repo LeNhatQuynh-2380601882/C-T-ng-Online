@@ -48,6 +48,43 @@ public class RoomController : ControllerBase
         });
     }
 
+    [HttpPost("{code}/join")]
+    public async Task<IActionResult> JoinRoom(string code, [FromBody] JoinRoomRequest req)
+    {
+        if (req.GuestUserId <= 0)
+            return BadRequest(new { error = "GuestUserId khong hop le" });
+
+        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Code == code);
+        if (room is null)
+            return NotFound(new { error = "Phong khong ton tai" });
+
+        if (room.GuestId is not null)
+            return Conflict(new { error = "Phong da day" });
+
+        var guest = await _db.Users.FindAsync(req.GuestUserId);
+        if (guest is null)
+            return NotFound(new { error = "Guest khong ton tai" });
+
+        if (room.HostId == req.GuestUserId)
+            return BadRequest(new { error = "Khong the tham gia phong cua minh" });
+
+        room.GuestId = req.GuestUserId;
+        room.Status = "PLAYING";
+        await _db.SaveChangesAsync();
+
+        var host = await _db.Users.FindAsync(room.HostId);
+
+        return Ok(new RoomResponse
+        {
+            Id = room.Id,
+            Code = room.Code,
+            HostUsername = host?.Username,
+            GuestUsername = guest.Username,
+            Status = room.Status,
+            CreatedAt = room.CreatedAt
+        });
+    }
+
     [HttpGet("{code}")]
     public async Task<IActionResult> GetRoom(string code)
     {
