@@ -2,7 +2,8 @@ using CoTuong.Data;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Configuration.AddJsonFile("appsettings.Development.Local.json", optional: true);  // ← THÊM DÒNG NÀY
+builder.Configuration.AddJsonFile("appsettings.Development.Local.json", optional: true);
+builder.Services.AddControllers();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -12,6 +13,7 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
+app.MapControllers();
 app.MapGet("/", () => "Co Tuong API is running");
 app.MapHealthChecks("/api/health");
 
