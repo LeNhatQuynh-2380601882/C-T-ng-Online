@@ -5,6 +5,11 @@ public class CreateRoomRequest
     public long HostUserId { get; set; }
 }
 
+public class JoinRoomRequest
+{
+    public long GuestUserId { get; set; }
+}
+
 public class RoomResponse
 {
     public long Id { get; set; }
