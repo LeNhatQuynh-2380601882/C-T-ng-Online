@@ -1,0 +1,34 @@
+﻿using System;
+
+namespace CoTuong.Data;
+
+public class User
+{
+    public long Id { get; set; }
+    public string Username { get; set; } = "";
+    public string PasswordHash { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public class Room
+{
+    public long Id { get; set; }
+    public string Code { get; set; } = "";
+    public long HostId { get; set; }
+    public long? GuestId { get; set; }
+    public string Status { get; set; } = "WAITING";
+    public DateTimeOffset CreatedAt { get; set; }
+    public User? Host { get; set; }
+    public User? Guest { get; set; }
+}
+
+public class RoomInvite
+{
+    public long Id { get; set; }
+    public long RoomId { get; set; }
+    public long InviteeId { get; set; }
+    public string Status { get; set; } = "PENDING";
+    public DateTimeOffset CreatedAt { get; set; }
+    public Room? Room { get; set; }
+    public User? Invitee { get; set; }
+}
