@@ -33,7 +33,7 @@ public class AuthController : ControllerBase
             errors.Add("Ten dang nhap 6-30 ky tu, khong khoang trang/ky tu dac biet ngoai _");
 
         if (string.IsNullOrWhiteSpace(req.Password) || !PasswordRegex.IsMatch(req.Password))
-            errors.Add("Mat khau 8-64 ky tu, phai co hoa+thuong+so+ký tu dac biet");
+            errors.Add("Mat khau 8-64 ky tu, phai co hoa+thuong+so+ky tu dac biet");
 
         if (req.Password != req.ConfirmPassword)
             errors.Add("Xac nhan mat khau khong khop");
@@ -118,6 +118,29 @@ public class AuthController : ControllerBase
         await _db.SaveChangesAsync();
 
         return Ok(new { message = "Xac thuc thanh cong", username = user.Username });
+    }
+
+    [HttpPost("login")]
+    public async Task<IActionResult> Login([FromBody] LoginRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Username) || string.IsNullOrWhiteSpace(req.Password))
+            return BadRequest(new { error = "Nhap day du username va password" });
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Username == req.Username);
+        if (user is null || Sha256(req.Password) != user.PasswordHash)
+            return Unauthorized(new { error = "Sai tai khoan hoac mat khau" });
+
+        if (!user.IsVerified)
+            return StatusCode(403, new { error = "Tai khoan chua duoc kich hoat" });
+
+        // TODO production: phát JWT. Dev: trả thông tin user.
+        return Ok(new
+        {
+            userId = user.Id,
+            username = user.Username,
+            fullName = user.FullName,
+            message = "Dang nhap thanh cong"
+        });
     }
 
     private static string Sha256(string input)
