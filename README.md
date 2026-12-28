@@ -52,6 +52,13 @@ Yêu cầu: .NET 8 SDK, Docker Desktop.
 - Kết nối lại: SignalR cấp `connectionId` mới nên client phải gọi lại `JoinGame` trong `onreconnected`, rồi vẽ bàn cờ theo `state` trả về.
 - Bỏ qua gói `MoveMade` có `moveNumber` nhỏ hơn hoặc bằng số đang có.
 - Yêu cầu sai (chưa đến lượt, sai luật, không phải thành viên) trả lỗi cho riêng người gọi, bàn cờ giữ nguyên.
+- Quân chưa có luật trong Engine (hiện là Sĩ và Tốt) thì chưa đi được, client nhận lỗi "Chưa hỗ trợ luật đi của quân ...".
+
+### Server giữ ván ở đâu (SPAC-22)
+
+- Bàn cờ của mỗi phòng nằm trong RAM (`IRoomBoardCache`), sau mỗi nước đi được sao lưu ra `App_Data/room-boards/{mã phòng}.json`. Khởi động lại server thì người chơi gọi lại `JoinGame` là chơi tiếp ván cũ.
+- Hai giờ không ai đi hoặc đọc bàn cờ thì ván bị bỏ; vào lại sẽ là ván mới từ thế ban đầu.
+- Cùng phòng, cùng hai người chơi thì `JoinGame` trả lại ván đang có. Khi làm chức năng chơi ván thứ hai, phải gọi `IRoomBoardCache.Remove(mã phòng)` ngay trước khi chuyển phòng sang `PLAYING`.
 
 ## API bàn cờ theo phòng (SPAC-20)
 

@@ -34,19 +34,5 @@ public static class PieceNotation
     }
 
     /// <summary>Một chữ cái theo chuẩn FEN: chữ hoa là quân Đỏ, chữ thường là quân Đen.</summary>
-    public static char Letter(Piece piece)
-    {
-        char letter = piece.Type switch
-        {
-            PieceType.General => 'K',
-            PieceType.Advisor => 'A',
-            PieceType.Elephant => 'B',
-            PieceType.Horse => 'N',
-            PieceType.Chariot => 'R',
-            PieceType.Cannon => 'C',
-            PieceType.Soldier => 'P',
-            _ => throw new ArgumentOutOfRangeException(nameof(piece))
-        };
-        return piece.Color == PieceColor.Red ? letter : char.ToLowerInvariant(letter);
-    }
+    public static char Letter(Piece piece) => BoardFen.PieceToLetter(piece);
 }

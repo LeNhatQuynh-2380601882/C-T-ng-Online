@@ -10,7 +10,7 @@ public class BoardControllerTests
 {
     private const long Host = 1, Guest = 2;
 
-    private readonly InMemoryGameSessionStore _sessions = new();
+    private readonly InMemoryRoomBoardCache _boards = new();
     private readonly GameService _games;
     private readonly BoardController _controller;
 
@@ -21,7 +21,7 @@ public class BoardControllerTests
             .Add("BBB", 3, 4)
             .Add("CHO", Host, null, status: "WAITING")
             .Add("DONG", Host, null, status: "CLOSED");
-        _games = new GameService(rooms, _sessions);
+        _games = new GameService(rooms, _boards);
         _controller = new BoardController(_games);
     }
 
@@ -151,7 +151,7 @@ public class BoardControllerTests
         AssertInitial(board);
         Assert.Equal(roomCode, board.RoomCode);
         Assert.Equal(status, board.RoomStatus);
-        Assert.Null(_sessions.Find(roomCode));
+        Assert.Null(_boards.Find(roomCode));
     }
 
     [Fact]

@@ -28,7 +28,8 @@ public class FakeServer
     private readonly Dictionary<string, HashSet<string>> _groups = new();
     private readonly Dictionary<string, List<(string Event, object? Payload)>> _inbox = new();
 
-    public FakeServer(FakeRooms rooms) => _service = new GameService(rooms, new InMemoryGameSessionStore());
+    public FakeServer(FakeRooms rooms, IRoomBoardCache? boards = null)
+        => _service = new GameService(rooms, boards ?? new InMemoryRoomBoardCache());
 
     public FakeConnection Connect(string connectionId)
     {

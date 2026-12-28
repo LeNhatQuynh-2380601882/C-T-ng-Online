@@ -185,11 +185,13 @@ public class GameHubTests
     // ===== Nước đi bị từ chối: không gửi cho ai, bàn cờ giữ nguyên =====
 
     [Theory]
-    [InlineData(0, 0, 3, 0, "không hợp lệ")]   // Xe đè lên Tốt mình
-    [InlineData(0, 0, -1, 0, "không hợp lệ")]  // ra ngoài bàn cờ
-    [InlineData(4, 4, 5, 4, "không có quân")]  // giao điểm trống
-    [InlineData(-5, 0, 0, 0, "không có quân")]
-    [InlineData(9, 0, 8, 0, "quân của mình")]  // đi quân đối phương
+    [InlineData(0, 0, 1, 1, "không hợp lệ")]     // Xe đi chéo
+    [InlineData(0, 0, 3, 0, "ăn quân cùng màu")] // Xe đè lên Tốt mình
+    [InlineData(0, 0, -1, 0, "ngoài bàn cờ")]
+    [InlineData(-5, 0, 0, 0, "ngoài bàn cờ")]
+    [InlineData(0, 0, 0, 0, "phải khác")]        // đứng yên
+    [InlineData(4, 4, 5, 4, "không có quân")]    // giao điểm trống
+    [InlineData(9, 0, 8, 0, "quân của phe mình")] // đi quân đối phương
     public async Task InvalidMove_Rejected_NothingChanges(int fr, int fc, int tr, int tc, string reason)
     {
         var (_, red, black) = await StartRoom();

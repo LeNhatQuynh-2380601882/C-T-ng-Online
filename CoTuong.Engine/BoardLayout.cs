@@ -10,39 +10,12 @@ public static class BoardLayout
     // Hàng cuối của phần sân Đỏ (hàng 5 trong tài liệu); từ Row 5 trở lên là sân Đen
     private const int RedLastRow = 4;
 
-    private static readonly PieceType[] BackRow =
-    {
-        PieceType.Chariot, PieceType.Horse, PieceType.Elephant, PieceType.Advisor, PieceType.General,
-        PieceType.Advisor, PieceType.Elephant, PieceType.Horse, PieceType.Chariot
-    };
-
     /// <summary>Tạo bàn cờ mới với đủ 32 quân ở vị trí ban đầu.</summary>
-    public static Board CreateInitial()
-    {
-        var board = new Board();
-        PlaceSide(board, PieceColor.Red);
-        PlaceSide(board, PieceColor.Black);
-        return board;
-    }
+    public static Board CreateInitial() => BoardFen.CreateInitialBoard();
 
     /// <summary>Hàng row có thuộc phần sân (chưa qua sông) của phe color không.</summary>
     public static bool IsOwnSide(int row, PieceColor color)
         => color == PieceColor.Red
             ? row >= 0 && row <= RedLastRow
             : row > RedLastRow && row < Board.Rows;
-
-    private static void PlaceSide(Board board, PieceColor color)
-    {
-        // Đen đối xứng với Đỏ qua sông
-        int RowOf(int redRow) => color == PieceColor.Red ? redRow : Board.Rows - 1 - redRow;
-
-        for (int c = 0; c < Board.Cols; c++)
-            board.SetPiece(RowOf(0), c, new Piece(BackRow[c], color));
-
-        board.SetPiece(RowOf(2), 1, new Piece(PieceType.Cannon, color));
-        board.SetPiece(RowOf(2), 7, new Piece(PieceType.Cannon, color));
-
-        for (int c = 0; c < Board.Cols; c += 2)
-            board.SetPiece(RowOf(3), c, new Piece(PieceType.Soldier, color));
-    }
 }

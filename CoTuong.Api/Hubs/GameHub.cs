@@ -34,11 +34,7 @@ public class GameHub : Hub
             await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(player.RoomCode));
             Context.Items[PlayerKey] = player;
 
-            return new JoinGameResponse
-            {
-                Color = GameSession.ColorCode(player.Color),
-                State = _games.GetState(player)
-            };
+            return _games.GetSeat(player);
         }
         catch (GameException ex)
         {
@@ -83,7 +79,7 @@ public class GameHub : Hub
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupName(player.RoomCode));
     }
 
-    // Phòng và phe lấy từ lúc JoinGame, không nhận lại từ client nên không đi hộ phòng khác hoặc phe kia được
+    // Phòng và người chơi lấy từ lúc JoinGame, không nhận lại từ client nên không đi hộ phòng khác hoặc phe kia được
     private GamePlayer? CurrentPlayer
         => Context.Items.TryGetValue(PlayerKey, out var value) ? value as GamePlayer : null;
 

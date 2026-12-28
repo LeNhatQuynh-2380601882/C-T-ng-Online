@@ -31,8 +31,7 @@ builder.Services.AddScoped<IUnverifiedAccountRepository, EfUnverifiedAccountRepo
 builder.Services.AddSingleton<IActivationReminderSender, LoggingActivationReminderSender>();
 builder.Services.AddHostedService<UnverifiedAccountCleanupHostedService>();
 
-// SPAC-25: ván cờ theo phòng. Ván sống qua nhiều kết nối nên nơi giữ ván là singleton
-builder.Services.AddSingleton<IGameSessionStore, InMemoryGameSessionStore>();
+// SPAC-25, SPAC-20: ván cờ theo phòng, bàn cờ giữ trong IRoomBoardCache của SPAC-22
 builder.Services.AddScoped<IGameRoomReader, GameRoomReader>();
 builder.Services.AddScoped<GameService>();
 
