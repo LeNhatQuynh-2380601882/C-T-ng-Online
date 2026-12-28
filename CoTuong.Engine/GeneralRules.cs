@@ -111,7 +111,8 @@ public static class GeneralRules
 
     // Tướng phe color đứng ở (row, col) có bị quân đối phương ăn ở lượt kế tiếp không.
     // Sĩ và Tượng không qua sông nên không bao giờ chiếu được Tướng đối phương.
-    // Xe dùng nước đi chưa lọc: Xe đang bị ghim vẫn chiếu được, và tránh gọi lặp vô hạn.
+    // Xe và Pháo dùng nước đi chưa lọc: quân đang bị ghim vẫn chiếu được, và tránh gọi lặp vô hạn.
+    // Khi luật Mã (SPAC-36) cũng lọc như vậy thì dòng Horse bên dưới phải đổi sang nước đi chưa lọc.
     private static bool IsAttacked(Board board, int row, int col, PieceColor color)
     {
         for (int r = 0; r < Board.Rows; r++)
@@ -125,7 +126,7 @@ public static class GeneralRules
                 {
                     PieceType.Chariot => Reaches(ChariotRules.GeneratePseudoMoves(board, r, c), row, col),
                     PieceType.Horse => HorseRules.IsValidMove(board, r, c, row, col),
-                    PieceType.Cannon => CannonRules.IsValidMove(board, r, c, row, col),
+                    PieceType.Cannon => Reaches(CannonRules.GeneratePseudoMoves(board, r, c), row, col),
                     PieceType.Soldier => SoldierAttacks(r, c, enemy.Color, row, col),
                     _ => false
                 };
