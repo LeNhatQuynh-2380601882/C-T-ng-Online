@@ -17,6 +17,12 @@ builder.Services.AddHealthChecks()
 // Background job: đóng phòng idle 30p + hủy lời mời hết hạn 60s
 builder.Services.AddHostedService<RoomCleanupService>();
 
+// SPAC-22: lưu trữ bàn cờ theo phòng trong vùng nhớ đệm + sao lưu FEN khôi phục sự cố
+builder.Services.AddSingleton<IRoomBoardSnapshotStore>(
+    new FileRoomBoardSnapshotStore(Path.Combine(builder.Environment.ContentRootPath, "App_Data", "room-boards")));
+builder.Services.AddSingleton<IRoomBoardCache, InMemoryRoomBoardCache>();
+builder.Services.AddHostedService<RoomBoardCacheCleanupService>();
+
 var app = builder.Build();
 
 app.MapControllers();
