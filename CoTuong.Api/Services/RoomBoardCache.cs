@@ -106,9 +106,10 @@ public class RoomBoardSession
             if (target is not null && target.Color == actorColor)
                 throw new InvalidOperationException("Không thể ăn quân cùng màu");
 
-            bool ruleOk = customRuleValidator is not null
-                ? customRuleValidator(_board, fromRow, fromCol, toRow, toCol)
-                : ValidateExistingEngineRules(_board, piece, fromRow, fromCol, toRow, toCol);
+            // Không truyền hàm riêng thì dùng cổng luật chung của Engine: đủ luật từng quân,
+            // chặn nước làm Tướng mình bị chiếu, quân chưa có luật thì không được đi
+            var isValidMove = customRuleValidator ?? MoveRules.IsValidMove;
+            bool ruleOk = isValidMove(_board, fromRow, fromCol, toRow, toCol);
 
             if (!ruleOk)
                 throw new InvalidOperationException("Nước đi không hợp lệ");
@@ -172,15 +173,6 @@ public class RoomBoardSession
             snapshot.MoveNumber,
             snapshot.LastMove);
     }
-
-    private static bool ValidateExistingEngineRules(Board board, Piece piece, int fr, int fc, int tr, int tc)
-        => piece.Type switch
-        {
-            PieceType.Chariot => ChariotRules.IsValidMove(board, fr, fc, tr, tc),
-            PieceType.Horse => HorseRules.IsValidMove(board, fr, fc, tr, tc),
-            PieceType.Cannon => CannonRules.IsValidMove(board, fr, fc, tr, tc),
-            _ => true
-        };
 
     private RoomBoardStateDto BuildStateLocked(DateTimeOffset timestamp)
     {
@@ -255,6 +247,7 @@ public class InMemoryRoomBoardCache : IRoomBoardCache
     private readonly IRoomBoardSnapshotStore? _snapshotStore;
     private readonly RoomBoardCacheOptions _options;
     private readonly TimeProvider _time;
+    private readonly object _replaceLock = new();
 
     public InMemoryRoomBoardCache(
         IRoomBoardSnapshotStore? snapshotStore = null,
@@ -331,15 +324,20 @@ public class InMemoryRoomBoardCache : IRoomBoardCache
         long guestId,
         Func<RoomBoardSession> create)
     {
-        var session = GetOrCreate(roomCode, create);
-        bool samePair = (session.RedUserId == hostId && session.BlackUserId == guestId)
-                        || (session.RedUserId == guestId && session.BlackUserId == hostId);
-        if (!samePair)
+        // Hai người của cặp mới vào cùng lúc: phải kiểm tra và thay bàn cờ cũ trong một lần khóa,
+        // nếu không người sau sẽ xóa mất bàn cờ mới mà người trước vừa nhận
+        lock (_replaceLock)
         {
-            Remove(roomCode);
-            session = GetOrCreate(roomCode, create);
+            var session = GetOrCreate(roomCode, create);
+            bool samePair = (session.RedUserId == hostId && session.BlackUserId == guestId)
+                            || (session.RedUserId == guestId && session.BlackUserId == hostId);
+            if (!samePair)
+            {
+                Remove(roomCode);
+                session = GetOrCreate(roomCode, create);
+            }
+            return session;
         }
-        return session;
     }
 
     public RoomBoardSession? Find(string roomCode)

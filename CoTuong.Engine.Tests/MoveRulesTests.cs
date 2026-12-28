@@ -14,6 +14,7 @@ public class MoveRulesTests
     [Theory]
     [InlineData(0, 0, 2)]  // Xe
     [InlineData(0, 1, 2)]  // Mã
+    [InlineData(0, 2, 2)]  // Tượng
     [InlineData(2, 1, 12)] // Pháo
     [InlineData(0, 4, 1)]  // Tướng
     public void Initial_MoveCount_SameForBothSides(int redRow, int col, int expected)
@@ -59,6 +60,22 @@ public class MoveRulesTests
         Place(b, 3, 4, PieceType.Horse, PieceColor.Red);
         Place(b, 8, 4, PieceType.Chariot, PieceColor.Black);
         Assert.Empty(MoveRules.GenerateMoves(b, 3, 4));
+    }
+
+    // ===== Tượng (SPAC-34) đi qua cổng chung =====
+
+    [Fact]
+    public void Elephant_StaysOnOwnSide_AndCannotLeaveWhenPinned()
+    {
+        var b = Empty(); Place(b, 4, 2, PieceType.Elephant, PieceColor.Red);
+        Assert.Equal(2, MoveRules.GenerateMoves(b, 4, 2).Count); // chỉ hai nước lùi, không qua sông
+
+        b = Empty();
+        Place(b, 0, 4, PieceType.General, PieceColor.Red);
+        Place(b, 9, 3, PieceType.General, PieceColor.Black);
+        Place(b, 2, 4, PieceType.Elephant, PieceColor.Red);
+        Place(b, 8, 4, PieceType.Chariot, PieceColor.Black);
+        Assert.Empty(MoveRules.GenerateMoves(b, 2, 4)); // đang che Tướng khỏi Xe Đen
     }
 
     // ===== Chiếu =====
