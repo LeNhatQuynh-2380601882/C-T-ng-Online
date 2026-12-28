@@ -36,3 +36,19 @@ Yêu cầu: .NET 8 SDK, Docker Desktop.
 
 5. Test:
    curl http://localhost:5227/api/health   →  Healthy
+
+## SignalR: nước đi theo phòng (GameHub, SPAC-25)
+
+Địa chỉ: `/hubs/game`. Phòng phải ở trạng thái `PLAYING` (đã gọi `POST /api/rooms/{code}/start`).
+
+| Client gọi | Tham số | Kết quả |
+|---|---|---|
+| `JoinGame` | `roomCode`, `userId` | `{ color, state }` |
+| `MakeMove` | `{ fromRow, fromCol, toRow, toCol }` | cả phòng nhận sự kiện `MoveMade` kèm `state` |
+| `GetState` | | `state` hiện tại |
+| `LeaveGame` | | ngừng nhận nước đi của phòng |
+
+- `state` gồm `roomCode`, `board[row][col]`, `turn`, `moveNumber`, `isCheck`, `lastMove`. Row 0..9 (Đỏ ở row 0), col 0..8; chữ hoa là Đỏ, chữ thường là Đen, `.` là ô trống.
+- Kết nối lại: SignalR cấp `connectionId` mới nên client phải gọi lại `JoinGame` trong `onreconnected`, rồi vẽ bàn cờ theo `state` trả về.
+- Bỏ qua gói `MoveMade` có `moveNumber` nhỏ hơn hoặc bằng số đang có.
+- Yêu cầu sai (chưa đến lượt, sai luật, không phải thành viên) trả lỗi cho riêng người gọi, bàn cờ giữ nguyên.
