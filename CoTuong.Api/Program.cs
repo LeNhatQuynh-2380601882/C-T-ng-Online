@@ -17,10 +17,16 @@ builder.Services.AddHealthChecks()
 // Background job: đóng phòng idle 30p + hủy lời mời hết hạn 60s
 builder.Services.AddHostedService<RoomCleanupService>();
 
-// SPAC-31: quản lý tạo, chỉnh sửa và đóng phòng + thông báo SignalR realtime
-builder.Services.AddScoped<IRoomRepository, EfRoomRepository>();
-builder.Services.AddSingleton<IRoomRealtimeNotifier, SignalRRoomRealtimeNotifier>();
+// SPAC-31 & SPAC-32: quản lý phòng, tìm kiếm, vào/rời phòng, mời bạn + thông báo SignalR realtime
+builder.Services.AddScoped<EfRoomRepository>();
+builder.Services.AddScoped<IRoomRepository>(sp => sp.GetRequiredService<EfRoomRepository>());
+builder.Services.AddScoped<IRoomLobbyRepository>(sp => sp.GetRequiredService<EfRoomRepository>());
+builder.Services.AddSingleton<IOnlinePresenceTracker, InMemoryOnlinePresenceTracker>();
+builder.Services.AddSingleton<SignalRRoomRealtimeNotifier>();
+builder.Services.AddSingleton<IRoomRealtimeNotifier>(sp => sp.GetRequiredService<SignalRRoomRealtimeNotifier>());
+builder.Services.AddSingleton<IRoomLobbyRealtimeNotifier>(sp => sp.GetRequiredService<SignalRRoomRealtimeNotifier>());
 builder.Services.AddScoped<RoomManagementService>();
+builder.Services.AddScoped<RoomLobbyService>();
 
 var app = builder.Build();
 
