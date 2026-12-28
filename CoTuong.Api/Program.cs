@@ -17,6 +17,14 @@ builder.Services.AddHealthChecks()
 // Background job: đóng phòng idle 30p + hủy lời mời hết hạn 60s
 builder.Services.AddHostedService<RoomCleanupService>();
 
+// SPAC-17: schedule quét theo lô và xóa tài khoản chưa kích hoạt sau 24h + dọn phiên OTP
+builder.Services.Configure<UnverifiedAccountCleanupOptions>(
+    builder.Configuration.GetSection(UnverifiedAccountCleanupOptions.SectionName));
+builder.Services.AddSingleton<IOtpSessionStore>(InMemoryOtpSessionStore.Shared);
+builder.Services.AddScoped<IUnverifiedAccountRepository, EfUnverifiedAccountRepository>();
+builder.Services.AddSingleton<IActivationReminderSender, LoggingActivationReminderSender>();
+builder.Services.AddHostedService<UnverifiedAccountCleanupHostedService>();
+
 var app = builder.Build();
 
 app.MapControllers();

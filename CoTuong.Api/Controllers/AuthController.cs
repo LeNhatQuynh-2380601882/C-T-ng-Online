@@ -1,11 +1,11 @@
-using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using CoTuong.Api.Dtos;
+using CoTuong.Api.Services;
 using CoTuong.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace CoTuong.Api.Controllers;
 
@@ -14,11 +14,13 @@ namespace CoTuong.Api.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly IOtpSessionStore _otpStore;
 
-    // OTP tạm in-memory: username -> (otp, createdAt, wrongCount)
-    private static readonly ConcurrentDictionary<string, (string Otp, DateTimeOffset At, int Wrong)> Otps = new();
-
-    public AuthController(AppDbContext db) => _db = db;
+    public AuthController(AppDbContext db, IOtpSessionStore? otpStore = null)
+    {
+        _db = db;
+        _otpStore = otpStore ?? InMemoryOtpSessionStore.Shared;
+    }
 
     private static readonly Regex UsernameRegex = new(@"^[A-Za-z0-9_]{6,30}$", RegexOptions.Compiled);
     private static readonly Regex PasswordRegex = new(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,64}$", RegexOptions.Compiled);
@@ -71,9 +73,9 @@ public class AuthController : ControllerBase
         _db.Users.Add(user);
         await _db.SaveChangesAsync();
 
-        // Sinh OTP 6 số, lưu 5 phút
+        // Sinh OTP 6 số, lưu 5 phút vào IOtpSessionStore (đồng bộ với tiến trình dọn dẹp SPAC-17)
         var otp = RandomNumberGenerator.GetInt32(100000, 999999).ToString();
-        Otps[user.Username] = (otp, now, 0);
+        _otpStore.Store(user.Username, otp, now);
         // TODO production: gửi email qua SMTP. Dev: trả về + log.
         Console.WriteLine($"[OTP] {user.Username}: {otp}");
 
@@ -89,32 +91,24 @@ public class AuthController : ControllerBase
     [HttpPost("verify-otp")]
     public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpRequest req)
     {
-        if (!Otps.TryGetValue(req.Username, out var entry))
-            return BadRequest(new { error = "Chua dang ky hoac OTP het han" });
-
-        if (entry.At < DateTimeOffset.UtcNow.AddMinutes(-5))
+        var verifyResult = _otpStore.Verify(req.Username, req.Otp, DateTimeOffset.UtcNow);
+        switch (verifyResult.Status)
         {
-            Otps.TryRemove(req.Username, out _);
-            return BadRequest(new { error = "OTP het han sau 5 phut" });
-        }
-
-        if (entry.Wrong >= 5)
-        {
-            Otps.TryRemove(req.Username, out _);
-            return BadRequest(new { error = "Nhap sai qua 5 lan, OTP bi huy" });
-        }
-
-        if (entry.Otp != req.Otp)
-        {
-            Otps[req.Username] = (entry.Otp, entry.At, entry.Wrong + 1);
-            return BadRequest(new { error = $"OTP sai, con {5 - entry.Wrong - 1} lan" });
+            case OtpVerifyStatus.NotFound:
+                return BadRequest(new { error = "Chua dang ky hoac OTP het han" });
+            case OtpVerifyStatus.Expired:
+                return BadRequest(new { error = "OTP het han sau 5 phut" });
+            case OtpVerifyStatus.TooManyAttempts:
+                return BadRequest(new { error = "Nhap sai qua 5 lan, OTP bi huy" });
+            case OtpVerifyStatus.WrongCode:
+                return BadRequest(new { error = $"OTP sai, con {verifyResult.RemainingAttempts} lan" });
         }
 
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Username == req.Username);
         if (user is null) return NotFound(new { error = "User khong ton tai" });
 
         user.IsVerified = true;
-        Otps.TryRemove(req.Username, out _);
+        _otpStore.Remove(req.Username);
         await _db.SaveChangesAsync();
 
         return Ok(new { message = "Xac thuc thanh cong", username = user.Username });
