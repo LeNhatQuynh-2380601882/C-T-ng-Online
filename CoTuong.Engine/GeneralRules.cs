@@ -77,6 +77,13 @@ public static class GeneralRules
         return false;
     }
 
+    /// <summary>Tướng phe color có đang bị chiếu không, tức là đối phương có thể ăn Tướng ở lượt kế tiếp.</summary>
+    public static bool IsInCheck(Board board, PieceColor color)
+    {
+        var general = FindGeneral(board, color);
+        return general != null && IsAttacked(board, general.Row, general.Col, color);
+    }
+
     /// <summary>
     /// Sau nước đi move, Tướng cùng phe với quân vừa đi có bị chiếu hoặc bị lộ mặt không.
     /// Thử trên bản sao nên không làm thay đổi bàn cờ của phòng.
@@ -93,8 +100,7 @@ public static class GeneralRules
 
         if (IsFacingGeneral(after)) return true;
 
-        var general = FindGeneral(after, piece.Color);
-        return general != null && IsAttacked(after, general.Row, general.Col, piece.Color);
+        return IsInCheck(after, piece.Color);
     }
 
     private static Position? FindGeneral(Board board, PieceColor color)
