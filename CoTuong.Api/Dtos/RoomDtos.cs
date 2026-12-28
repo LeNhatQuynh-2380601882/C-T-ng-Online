@@ -39,6 +39,11 @@ public class CloseRequest
     public long HostUserId { get; set; }
 }
 
+public class KickGuestRequest
+{
+    public long HostUserId { get; set; }
+}
+
 public class UpdateRoomRequest
 {
     public long HostUserId { get; set; }
@@ -63,9 +68,12 @@ public class RoomResponse
     public bool AllowVideoChat { get; set; }
     public bool HostReady { get; set; }
     public bool GuestReady { get; set; }
+    public long HostId { get; set; }
+    public long? GuestId { get; set; }
     public string? HostUsername { get; set; }
     public string? GuestUsername { get; set; }
     public string Status { get; set; } = "";
+    public string ShareLink { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
 }
 

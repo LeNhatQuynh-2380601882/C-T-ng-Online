@@ -1,4 +1,5 @@
 using CoTuong.Api.Dtos;
+using CoTuong.Api.Services;
 using CoTuong.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,62 +13,21 @@ namespace CoTuong.Api.Controllers;
 public class RoomController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly RoomManagementService _management;
 
-    public RoomController(AppDbContext db) => _db = db;
+    public RoomController(AppDbContext db, RoomManagementService? management = null)
+    {
+        _db = db;
+        _management = management ?? new RoomManagementService(new EfRoomRepository(db));
+    }
 
     [HttpPost]
-    public async Task<IActionResult> CreateRoom([FromBody] CreateRoomRequest req)
+    public async Task<IActionResult> CreateRoom([FromBody] CreateRoomRequest req, CancellationToken ct)
     {
-        if (req.HostUserId <= 0)
-            return BadRequest(new { error = "HostUserId khong hop le" });
-
-        if (string.IsNullOrWhiteSpace(req.Name) || req.Name.Length < 5 || req.Name.Length > 50)
-            return BadRequest(new { error = "Ten phong phai tu 5-50 ky tu" });
-
-        var color = (req.ColorMode ?? "RANDOM").ToUpperInvariant();
-        if (color is not ("RED" or "BLACK" or "RANDOM"))
-            return BadRequest(new { error = "ColorMode phai la RED/BLACK/RANDOM" });
-
-        if (req.TimeControlMinutes is int t && t is not (5 or 10 or 15 or 30))
-            return BadRequest(new { error = "Thoi gian phai la 5/10/15/30 hoac null" });
-
-        string? pwdHash = null;
-        if (req.IsPrivate)
-        {
-            if (string.IsNullOrWhiteSpace(req.Password) || req.Password.Length < 4 || req.Password.Length > 16)
-                return BadRequest(new { error = "Mat khau phong rieng phai tu 4-16 ky tu" });
-            pwdHash = Sha256(req.Password);
-        }
-
-        var host = await _db.Users.FindAsync(req.HostUserId);
-        if (host is null)
-            return NotFound(new { error = "Host khong ton tai" });
-
-        string code;
-        do { code = GenerateCode(); }
-        while (await _db.Rooms.AnyAsync(r => r.Code == code));
-
-        var now = DateTimeOffset.UtcNow;
-        var room = new Room
-        {
-            Code = code,
-            Name = req.Name.Trim(),
-            IsPrivate = req.IsPrivate,
-            PasswordHash = pwdHash,
-            TimeControlMinutes = req.TimeControlMinutes,
-            ColorMode = color,
-            AllowChat = req.AllowChat,
-            AllowVideoChat = req.AllowVideoChat,
-            HostId = req.HostUserId,
-            Status = "WAITING",
-            CreatedAt = now,
-            LastActivityAt = now
-        };
-
-        _db.Rooms.Add(room);
-        await _db.SaveChangesAsync();
-
-        return CreatedAtAction(nameof(GetRoom), new { code = room.Code }, ToResponse(room, host, null));
+        var result = await _management.CreateRoomAsync(req, ct);
+        if (result.Status == RoomOpStatus.Created && result.Data is not null)
+            return CreatedAtAction(nameof(GetRoom), new { code = result.Data.Code }, result.Data);
+        return ToErrorResult(result);
     }
 
     [HttpGet]
@@ -215,109 +175,66 @@ public class RoomController : ControllerBase
         return Ok(ToResponse(room, host, guest));
     }
 
-    // PUT /api/rooms/{code} → host đổi info, reset cả 2 sẵn sàng
+    // PUT /api/rooms/{code} (hoặc {id}) → host đổi cấu hình trước khi đấu, reset sẵn sàng & báo realtime (SPAC-31)
     [HttpPut("{code}")]
-    public async Task<IActionResult> UpdateRoom(string code, [FromBody] UpdateRoomRequest req)
+    public async Task<IActionResult> UpdateRoom(string code, [FromBody] UpdateRoomRequest req, CancellationToken ct)
     {
-        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Code == code);
-        if (room is null) return NotFound(new { error = "Phong khong ton tai" });
-        if (room.HostId != req.HostUserId)
-            return Forbid();
-        if (room.Status == "PLAYING")
-            return Conflict(new { error = "Không đổi thông tin khi đang thi đấu" });
-
-        if (string.IsNullOrWhiteSpace(req.Name) || req.Name.Length < 5 || req.Name.Length > 50)
-            return BadRequest(new { error = "Ten phong phai tu 5-50 ky tu" });
-
-        var color = (req.ColorMode ?? "RANDOM").ToUpperInvariant();
-        if (color is not ("RED" or "BLACK" or "RANDOM"))
-            return BadRequest(new { error = "ColorMode phai la RED/BLACK/RANDOM" });
-
-        if (req.TimeControlMinutes is int t && t is not (5 or 10 or 15 or 30))
-            return BadRequest(new { error = "Thoi gian phai la 5/10/15/30 hoac null" });
-
-        room.Name = req.Name.Trim();
-        room.IsPrivate = req.IsPrivate;
-        room.TimeControlMinutes = req.TimeControlMinutes;
-        room.ColorMode = color;
-        room.AllowChat = req.AllowChat;
-        room.AllowVideoChat = req.AllowVideoChat;
-
-        if (req.IsPrivate)
-        {
-            if (!string.IsNullOrWhiteSpace(req.Password))
-            {
-                if (req.Password.Length < 4 || req.Password.Length > 16)
-                    return BadRequest(new { error = "Mat khau phong rieng phai tu 4-16 ky tu" });
-                room.PasswordHash = Sha256(req.Password);
-            }
-            else if (room.PasswordHash is null)
-            {
-                return BadRequest(new { error = "Phong rieng can mat khau" });
-            }
-        }
-        else
-        {
-            room.PasswordHash = null;
-        }
-
-        // Đổi info → reset sẵn sàng cả 2
-        room.HostReady = false;
-        room.GuestReady = false;
-        room.LastActivityAt = DateTimeOffset.UtcNow;
-        await _db.SaveChangesAsync();
-
-        var host = await _db.Users.FindAsync(room.HostId);
-        var guest = room.GuestId is null ? null : await _db.Users.FindAsync(room.GuestId);
-        return Ok(ToResponse(room, host, guest));
+        var result = await _management.UpdateRoomAsync(code, req, ct);
+        return result.Status == RoomOpStatus.Ok ? Ok(result.Data) : ToErrorResult(result);
     }
 
-    // POST /api/rooms/{code}/close → host đóng khi chưa đấu
-    [HttpPost("{code}/close")]
-    public async Task<IActionResult> CloseRoom(string code, [FromBody] CloseRequest req)
+    // DELETE /api/rooms/{code} (hoặc {id}) → chủ phòng đóng phòng + thông báo realtime (SPAC-31)
+    [HttpDelete("{code}")]
+    public async Task<IActionResult> DeleteRoom(
+        string code,
+        [FromQuery] long? hostUserId = null,
+        [FromBody] CloseRequest? req = null,
+        CancellationToken ct = default)
     {
-        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Code == code);
-        if (room is null) return NotFound(new { error = "Phong khong ton tai" });
-        if (room.HostId != req.HostUserId)
-            return Forbid();
-        if (room.Status == "PLAYING")
-            return Conflict(new { error = "Không đóng khi đang thi đấu" });
+        long resolvedHostId = hostUserId ?? req?.HostUserId ?? 0;
+        var result = await _management.CloseRoomAsync(code, resolvedHostId, ct);
+        return result.Status == RoomOpStatus.Ok
+            ? Ok(new { message = "Phong da dong", roomCode = result.Data!.RoomCode, roomId = result.Data.RoomId })
+            : ToErrorResult(result);
+    }
 
-        room.Status = "CLOSED";
-        room.LastActivityAt = DateTimeOffset.UtcNow;
-        await _db.SaveChangesAsync();
-        return Ok(new { message = "Phong da dong" });
+    // POST /api/rooms/{code}/kick → chủ phòng loại khách khỏi phòng khi chưa thi đấu + báo realtime (SPAC-31 / SPAC-14)
+    [HttpPost("{code}/kick")]
+    public async Task<IActionResult> KickGuest(string code, [FromBody] KickGuestRequest req, CancellationToken ct)
+    {
+        var result = await _management.KickGuestAsync(code, req, ct);
+        return result.Status == RoomOpStatus.Ok ? Ok(result.Data) : ToErrorResult(result);
+    }
+
+    // POST /api/rooms/{code}/close → giữ tương thích ngược với client gọi POST close
+    [HttpPost("{code}/close")]
+    public async Task<IActionResult> CloseRoom(string code, [FromBody] CloseRequest req, CancellationToken ct)
+    {
+        var result = await _management.CloseRoomAsync(code, req.HostUserId, ct);
+        return result.Status == RoomOpStatus.Ok
+            ? Ok(new { message = "Phong da dong", roomCode = result.Data!.RoomCode, roomId = result.Data.RoomId })
+            : ToErrorResult(result);
     }
 
     [HttpGet("{code}")]
-    public async Task<IActionResult> GetRoom(string code)
+    public async Task<IActionResult> GetRoom(string code, CancellationToken ct)
     {
-        var room = await _db.Rooms
-            .Include(r => r.Host)
-            .Include(r => r.Guest)
-            .FirstOrDefaultAsync(r => r.Code == code);
-
-        if (room is null) return NotFound(new { error = "Phong khong ton tai" });
-        return Ok(ToResponse(room, room.Host, room.Guest));
+        var result = await _management.GetRoomAsync(code, ct);
+        return result.Status == RoomOpStatus.Ok ? Ok(result.Data) : ToErrorResult(result);
     }
 
-    private static RoomResponse ToResponse(Room r, User? host, User? guest) => new()
+    private IActionResult ToErrorResult<T>(RoomOpResult<T> result) => result.Status switch
     {
-        Id = r.Id,
-        Code = r.Code,
-        Name = r.Name,
-        IsPrivate = r.IsPrivate,
-        TimeControlMinutes = r.TimeControlMinutes,
-        ColorMode = r.ColorMode,
-        AllowChat = r.AllowChat,
-        AllowVideoChat = r.AllowVideoChat,
-        HostReady = r.HostReady,
-        GuestReady = r.GuestReady,
-        HostUsername = host?.Username,
-        GuestUsername = guest?.Username,
-        Status = r.Status,
-        CreatedAt = r.CreatedAt
+        RoomOpStatus.BadRequest => BadRequest(new { error = result.Error }),
+        RoomOpStatus.Unauthorized => Unauthorized(new { error = result.Error }),
+        RoomOpStatus.Forbidden => StatusCode(403, new { error = result.Error }),
+        RoomOpStatus.NotFound => NotFound(new { error = result.Error }),
+        RoomOpStatus.Conflict => Conflict(new { error = result.Error }),
+        _ => BadRequest(new { error = result.Error ?? "Yeu cau khong hop le" })
     };
+
+    private static RoomResponse ToResponse(Room r, User? host, User? guest)
+        => RoomManagementService.ToResponse(r, host, guest);
 
     private static string Sha256(string input)
     {
