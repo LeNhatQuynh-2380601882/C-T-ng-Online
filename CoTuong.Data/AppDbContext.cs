@@ -31,10 +31,12 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<Room>(e =>
         {
-            e.ToTable("Rooms");
-            e.HasCheckConstraint("CK_Rooms_Status", "[Status] IN ('WAITING','PLAYING','CLOSED')");
-            e.HasCheckConstraint("CK_Rooms_HostGuest", "[GuestId] IS NULL OR [GuestId] <> [HostId]");
-            e.HasCheckConstraint("CK_Rooms_ColorMode", "[ColorMode] IN ('RED','BLACK','RANDOM')");
+            e.ToTable("Rooms", t =>
+            {
+                t.HasCheckConstraint("CK_Rooms_Status", "[Status] IN ('WAITING','FULL','PLAYING','FINISHED','CLOSED')");
+                t.HasCheckConstraint("CK_Rooms_HostGuest", "[GuestId] IS NULL OR [GuestId] <> [HostId]");
+                t.HasCheckConstraint("CK_Rooms_ColorMode", "[ColorMode] IN ('RED','BLACK','RANDOM')");
+            });
             e.HasKey(r => r.Id);
             e.Property(r => r.Name).HasMaxLength(50).IsRequired();
             e.Property(r => r.Code).HasMaxLength(8).IsRequired();
@@ -53,8 +55,10 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<RoomInvite>(e =>
         {
-            e.ToTable("RoomInvites");
-            e.HasCheckConstraint("CK_Invites_Status", "[Status] IN ('PENDING','ACCEPTED','DECLINED')");
+            e.ToTable("RoomInvites", t =>
+            {
+                t.HasCheckConstraint("CK_Invites_Status", "[Status] IN ('PENDING','ACCEPTED','DECLINED','EXPIRED','CANCELLED')");
+            });
             e.HasKey(i => i.Id);
             e.Property(i => i.Status).HasMaxLength(10).IsRequired().HasDefaultValue("PENDING");
             e.Property(i => i.CreatedAt).HasColumnType("datetimeoffset").HasDefaultValueSql("SYSDATETIMEOFFSET()");

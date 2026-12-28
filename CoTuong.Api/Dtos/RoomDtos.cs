@@ -34,9 +34,25 @@ public class LeaveRequest
     public long UserId { get; set; }
 }
 
+public class KickRequest
+{
+    public long HostUserId { get; set; }
+    public long TargetUserId { get; set; }
+}
+
 public class CloseRequest
 {
     public long HostUserId { get; set; }
+}
+
+public class FinishGameRequest
+{
+    public long UserId { get; set; }
+}
+
+public class RematchRequest
+{
+    public long UserId { get; set; }
 }
 
 public class UpdateRoomRequest
@@ -63,10 +79,15 @@ public class RoomResponse
     public bool AllowVideoChat { get; set; }
     public bool HostReady { get; set; }
     public bool GuestReady { get; set; }
+    public long HostId { get; set; }
+    public long? GuestId { get; set; }
     public string? HostUsername { get; set; }
     public string? GuestUsername { get; set; }
+    public int PlayerCount { get; set; }
     public string Status { get; set; } = "";
+    public string ShareUrl { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset LastActivityAt { get; set; }
 }
 
 public class InviteRequest
@@ -86,9 +107,19 @@ public class InviteResponse
     public long RoomId { get; set; }
     public string RoomCode { get; set; } = "";
     public string RoomName { get; set; } = "";
+    public string? HostUsername { get; set; }
     public long InviteeId { get; set; }
     public string? InviteeUsername { get; set; }
     public string Status { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
+}
+
+public class PlayerSearchItem
+{
+    public long UserId { get; set; }
+    public string Username { get; set; } = "";
+    public string? FullName { get; set; }
+    public bool IsOnline { get; set; }
+    public bool InRoom { get; set; }
 }

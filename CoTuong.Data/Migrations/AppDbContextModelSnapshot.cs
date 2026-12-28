@@ -113,7 +113,7 @@ namespace CoTuong.Data.Migrations
 
                             t.HasCheckConstraint("CK_Rooms_HostGuest", "[GuestId] IS NULL OR [GuestId] <> [HostId]");
 
-                            t.HasCheckConstraint("CK_Rooms_Status", "[Status] IN ('WAITING','PLAYING','CLOSED')");
+                            t.HasCheckConstraint("CK_Rooms_Status", "[Status] IN ('WAITING','FULL','PLAYING','FINISHED','CLOSED')");
                         });
                 });
 
@@ -152,7 +152,7 @@ namespace CoTuong.Data.Migrations
 
                     b.ToTable("RoomInvites", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Invites_Status", "[Status] IN ('PENDING','ACCEPTED','DECLINED')");
+                            t.HasCheckConstraint("CK_Invites_Status", "[Status] IN ('PENDING','ACCEPTED','DECLINED','EXPIRED','CANCELLED')");
                         });
                 });
 
