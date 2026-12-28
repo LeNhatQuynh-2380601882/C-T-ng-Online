@@ -1,7 +1,9 @@
 ﻿import { useEffect, useState } from "react";
 import RoomsPage from "./pages/RoomsPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
+import AuthPage from "./pages/AuthPage";
 import "../style.css";
+import "./auth.css";
 
 const pages = [
   { href: "#home", title: "Trang chủ" },
@@ -15,6 +17,13 @@ function currentPage() {
 }
 
 export default function App() {
+  const [signedIn, setSignedIn] = useState(() => !!sessionStorage.getItem("jwt"));
+  function logout() {
+    sessionStorage.removeItem("jwt");
+    setSignedIn(false);
+    window.location.hash = "login";
+  }
+
   const [active, setActive] = useState(currentPage);
 
   useEffect(() => {
@@ -22,6 +31,15 @@ export default function App() {
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
+
+  if (!signedIn) {
+    return <AuthPage onLogin={({ token, jwt, accessToken }) => {
+      const value = token || jwt || accessToken;
+      if (value) sessionStorage.setItem("jwt", value);
+      setSignedIn(true);
+      window.location.hash = "rooms";
+    }} />;
+  }
 
   return (
     <main>
@@ -36,6 +54,7 @@ export default function App() {
             {page.title}
           </a>
         ))}
+        <button onClick={logout}>Đăng xuất</button>
       </nav>
       <section>
         <h2>{active.title}</h2>
