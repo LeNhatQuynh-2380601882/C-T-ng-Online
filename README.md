@@ -52,3 +52,19 @@ Yêu cầu: .NET 8 SDK, Docker Desktop.
 - Kết nối lại: SignalR cấp `connectionId` mới nên client phải gọi lại `JoinGame` trong `onreconnected`, rồi vẽ bàn cờ theo `state` trả về.
 - Bỏ qua gói `MoveMade` có `moveNumber` nhỏ hơn hoặc bằng số đang có.
 - Yêu cầu sai (chưa đến lượt, sai luật, không phải thành viên) trả lỗi cho riêng người gọi, bàn cờ giữ nguyên.
+
+## API bàn cờ theo phòng (SPAC-20)
+
+`GET /api/board?roomCode={mã phòng}`
+
+| Trường hợp | Kết quả |
+|---|---|
+| Không gửi `roomCode` (hoặc để trống) | 200, bàn cờ ban đầu đủ 32 quân, `roomCode` và `roomStatus` là `null` |
+| Phòng đang có ván | 200, bàn cờ hiện tại của phòng |
+| Phòng chưa có ván (đang chờ, hoặc chưa ai vào ván) | 200, bàn cờ ban đầu |
+| Phòng không tồn tại | 404 `{ error }` |
+| Phòng đã đóng | 409 `{ error }` |
+
+- Kết quả gồm `roomCode`, `roomStatus`, `board[row][col]`, `pieces`, `turn`, `moveNumber`, `isCheck`, `lastMove`; `board` và tọa độ theo quy ước của GameHub ở trên.
+- `pieces` là danh sách quân đang có trên bàn: `{ row, col, color, letter, name, symbol }`, ví dụ `{ 0, 4, "RED", "K", "Tướng", "帥" }`.
+- Muốn nhận nước đi ngay khi có thì dùng GameHub; API này để tải bàn cờ một lần.

@@ -40,6 +40,46 @@ public class GameStateResponse
     public LastMoveResponse? LastMove { get; set; }
 }
 
+/// <summary>Một quân trên bàn cờ, kèm tên và chữ in trên quân để client vẽ được ngay.</summary>
+public class PieceResponse
+{
+    public int Row { get; set; }
+    public int Col { get; set; }
+
+    /// <summary>Phe của quân: RED hoặc BLACK.</summary>
+    public string Color { get; set; } = "";
+
+    /// <summary>Chữ cái FEN, trùng với giá trị tại Board[Row][Col].</summary>
+    public string Letter { get; set; } = "";
+
+    /// <summary>Tên tiếng Việt, ví dụ "Tướng".</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>Chữ Hán in trên quân, ví dụ "帥".</summary>
+    public string Symbol { get; set; } = "";
+}
+
+/// <summary>Kết quả của GET /api/board (SPAC-20): ma trận bàn cờ và danh sách quân trên đó.</summary>
+public class BoardResponse
+{
+    /// <summary>null khi hỏi bàn cờ ban đầu (không gửi mã phòng).</summary>
+    public string? RoomCode { get; set; }
+
+    /// <summary>Trạng thái phòng (WAITING, PLAYING...); null khi không gửi mã phòng.</summary>
+    public string? RoomStatus { get; set; }
+
+    /// <summary>Ma trận 10 x 9, cùng quy ước với GameStateResponse.Board.</summary>
+    public string[][] Board { get; set; } = Array.Empty<string[]>();
+
+    public PieceResponse[] Pieces { get; set; } = Array.Empty<PieceResponse>();
+
+    // Bốn trường dưới có cùng ý nghĩa với GameStateResponse
+    public string Turn { get; set; } = "";
+    public int MoveNumber { get; set; }
+    public bool IsCheck { get; set; }
+    public LastMoveResponse? LastMove { get; set; }
+}
+
 public class JoinGameResponse
 {
     /// <summary>Phe của người vừa vào: RED hoặc BLACK.</summary>

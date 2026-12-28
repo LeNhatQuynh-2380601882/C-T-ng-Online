@@ -72,6 +72,25 @@ public class GameSession
         lock (_lock) return BuildState();
     }
 
+    /// <summary>Bàn cờ kèm danh sách quân, chụp tại cùng một thời điểm (SPAC-20).</summary>
+    public BoardResponse GetBoard()
+    {
+        lock (_lock)
+        {
+            var state = BuildState();
+            return new BoardResponse
+            {
+                RoomCode = RoomCode,
+                Board = state.Board,
+                Pieces = BuildPieces(),
+                Turn = state.Turn,
+                MoveNumber = state.MoveNumber,
+                IsCheck = state.IsCheck,
+                LastMove = state.LastMove
+            };
+        }
+    }
+
     public static string ColorCode(PieceColor color) => color == PieceColor.Red ? "RED" : "BLACK";
 
     private GameStateResponse BuildState() => new()
@@ -87,4 +106,22 @@ public class GameSession
         IsCheck = GeneralRules.IsInCheck(_board, _turn),
         LastMove = _lastMove
     };
+
+    private PieceResponse[] BuildPieces()
+    {
+        var pieces = new List<PieceResponse>();
+        for (int r = 0; r < Board.Rows; r++)
+            for (int c = 0; c < Board.Cols; c++)
+                if (_board.GetPiece(r, c) is Piece p)
+                    pieces.Add(new PieceResponse
+                    {
+                        Row = r,
+                        Col = c,
+                        Color = ColorCode(p.Color),
+                        Letter = PieceNotation.Letter(p).ToString(),
+                        Name = PieceNotation.Name(p.Type),
+                        Symbol = PieceNotation.Symbol(p)
+                    });
+        return pieces.ToArray();
+    }
 }

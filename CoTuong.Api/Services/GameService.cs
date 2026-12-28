@@ -6,7 +6,7 @@ namespace CoTuong.Api.Services;
 /// <summary>Người chơi đã được xác nhận là thành viên của phòng.</summary>
 public record GamePlayer(string RoomCode, long UserId, PieceColor Color);
 
-/// <summary>Nghiệp vụ ván cờ theo phòng (SPAC-25). Hub chỉ gọi lớp này, không tự xử lý luật.</summary>
+/// <summary>Nghiệp vụ ván cờ theo phòng (SPAC-25). Hub và Controller chỉ gọi lớp này, không tự xử lý luật.</summary>
 public class GameService
 {
     private readonly IGameRoomReader _rooms;
@@ -43,6 +43,36 @@ public class GameService
 
     public GameStateResponse GetState(GamePlayer player)
         => FindSession(player).GetState();
+
+    /// <summary>
+    /// Bàn cờ theo mã phòng (SPAC-20). Không có mã phòng thì trả bàn cờ ban đầu; không có phòng đó thì trả null.
+    /// Chỉ đọc, không tạo ván: ván được tạo khi người chơi vào qua GameHub.
+    /// </summary>
+    public async Task<BoardResponse?> GetBoardAsync(string? roomCode)
+    {
+        if (string.IsNullOrWhiteSpace(roomCode))
+            return InitialBoard();
+
+        var room = await _rooms.FindAsync(roomCode.Trim());
+        if (room is null)
+            return null;
+        if (room.Status == "CLOSED")
+            throw new GameException("Phòng đã đóng");
+
+        // Chưa có ván (chưa bắt đầu, hoặc chưa ai vào ván) thì bàn cờ của phòng vẫn là thế ban đầu
+        var board = _sessions.Find(room.Code)?.GetBoard() ?? InitialBoard();
+        board.RoomCode = room.Code;
+        board.RoomStatus = room.Status;
+        return board;
+    }
+
+    // Dùng một ván tạm không lưu lại, để thế ban đầu ở đây luôn giống thế khi vào ván thật
+    private static BoardResponse InitialBoard()
+    {
+        var board = new GameSession("", 0, 0).GetBoard();
+        board.RoomCode = null;
+        return board;
+    }
 
     private GameSession FindSession(GamePlayer player)
         => _sessions.Find(player.RoomCode)
