@@ -218,7 +218,11 @@ public sealed class AlphaBetaBot : IBot
             return best;
         }
 
-        /// <summary>Tìm kiếm tĩnh: chỉ xét nước ăn quân để tránh "hiệu ứng chân trời".</summary>
+        /// <summary>
+        /// Tìm kiếm tĩnh: chỉ xét nước ăn quân để tránh "hiệu ứng chân trời".
+        /// Riêng khi bên tới lượt đang bị chiếu thì không được "đứng yên" (stand pat):
+        /// phải xét mọi nước thoát chiếu, kể cả nước yên lặng; không còn nước nào là chiếu bí.
+        /// </summary>
         private int Quiescence(int alpha, int beta, int ply, int qply)
         {
             if (CheckAbort())
@@ -227,6 +231,11 @@ public sealed class AlphaBetaBot : IBot
             }
 
             _nodes++;
+            if (_rules.IsInCheck(_board, _board.SideToMove))
+            {
+                return QuiescenceInCheck(alpha, beta, ply, qply);
+            }
+
             var standPat = Evaluation.EvaluateForSideToMove(_board);
             if (qply >= MaxQuiescencePly)
             {
@@ -280,6 +289,54 @@ public sealed class AlphaBetaBot : IBot
                 if (alpha >= beta)
                 {
                     break;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>Quiescence khi bên tới lượt đang bị chiếu: duyệt mọi nước thoát chiếu hợp lệ.</summary>
+        private int QuiescenceInCheck(int alpha, int beta, int ply, int qply)
+        {
+            var evasions = _rules.GenerateLegalMovesInPlace(_board);
+            if (evasions.Count == 0)
+            {
+                // Bị chiếu mà không còn nước thoát: chiếu bí (ply nhỏ hơn = bị bí sớm hơn = tệ hơn)
+                return -Evaluation.MateScore + ply;
+            }
+
+            if (qply >= MaxQuiescencePly)
+            {
+                // Hết giới hạn tìm kiếm tĩnh: biết là còn nước thoát, đành dùng điểm tĩnh
+                return Evaluation.EvaluateForSideToMove(_board);
+            }
+
+            OrderMoves(evasions, null);
+            var best = -Infinity;
+            foreach (var move in evasions)
+            {
+                var undo = _board.MakeMoveInPlace(move);
+                var score = -Quiescence(-beta, -alpha, ply + 1, qply + 1);
+                _board.UndoMoveInPlace(move, undo);
+
+                if (_aborted)
+                {
+                    return 0;
+                }
+
+                if (score > best)
+                {
+                    best = score;
+                }
+
+                if (score > alpha)
+                {
+                    alpha = score;
+                }
+
+                if (alpha >= beta)
+                {
+                    break; // cắt tỉa beta
                 }
             }
 
