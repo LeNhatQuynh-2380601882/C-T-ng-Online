@@ -17,6 +17,17 @@ builder.Services.AddHealthChecks()
 // Background job: đóng phòng idle 30p + hủy lời mời hết hạn 60s
 builder.Services.AddHostedService<RoomCleanupService>();
 
+// SPAC-31 & SPAC-32: quản lý phòng, tìm kiếm, vào/rời phòng, mời bạn + thông báo SignalR realtime
+builder.Services.AddScoped<EfRoomRepository>();
+builder.Services.AddScoped<IRoomRepository>(sp => sp.GetRequiredService<EfRoomRepository>());
+builder.Services.AddScoped<IRoomLobbyRepository>(sp => sp.GetRequiredService<EfRoomRepository>());
+builder.Services.AddSingleton<IOnlinePresenceTracker, InMemoryOnlinePresenceTracker>();
+builder.Services.AddSingleton<SignalRRoomRealtimeNotifier>();
+builder.Services.AddSingleton<IRoomRealtimeNotifier>(sp => sp.GetRequiredService<SignalRRoomRealtimeNotifier>());
+builder.Services.AddSingleton<IRoomLobbyRealtimeNotifier>(sp => sp.GetRequiredService<SignalRRoomRealtimeNotifier>());
+builder.Services.AddScoped<RoomManagementService>();
+builder.Services.AddScoped<RoomLobbyService>();
+
 // SPAC-22: lưu trữ bàn cờ theo phòng trong vùng nhớ đệm + sao lưu FEN khôi phục sự cố
 builder.Services.AddSingleton<IRoomBoardSnapshotStore>(
     new FileRoomBoardSnapshotStore(Path.Combine(builder.Environment.ContentRootPath, "App_Data", "room-boards")));
