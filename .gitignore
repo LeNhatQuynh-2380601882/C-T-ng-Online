@@ -12,6 +12,7 @@ obj/
 *.suo
 *.cache
 TestResults/
+App_Data/
 
 # Environment & Secrets
 .env
