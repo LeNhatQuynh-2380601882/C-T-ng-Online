@@ -110,7 +110,9 @@ export default function AuthPage({ onLogin }) {
           setWrong(wrong + 1);
           setError("Mã không đúng. Bạn còn " + (4 - wrong) + " lần thử.");
         } else {
-          done({ otpPreview: "123456" });
+          const username = body.username || "demo";
+          const userId = Array.from(username).reduce((id, c) => (id * 31 + c.charCodeAt(0)) % 999983, 1) + 100;
+          done({ otpPreview: "123456", username, userId });
         }
         return;
       }

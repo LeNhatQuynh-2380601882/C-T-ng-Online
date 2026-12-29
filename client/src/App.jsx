@@ -17,10 +17,11 @@ function currentPage() {
 }
 
 export default function App() {
-  const [signedIn, setSignedIn] = useState(() => !!sessionStorage.getItem("jwt"));
+  const [player, setPlayer] = useState(() => sessionStorage.getItem("jwt") && JSON.parse(sessionStorage.getItem("player")));
   function logout() {
     sessionStorage.removeItem("jwt");
-    setSignedIn(false);
+    sessionStorage.removeItem("player");
+    setPlayer(null);
     window.location.hash = "login";
   }
 
@@ -32,18 +33,19 @@ export default function App() {
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
 
-  if (!signedIn) {
-    return <AuthPage onLogin={({ token, jwt, accessToken }) => {
+  if (!player) {
+    return <AuthPage onLogin={({ token, jwt, accessToken, username, userId }) => {
       const value = token || jwt || accessToken;
       if (value) sessionStorage.setItem("jwt", value);
-      setSignedIn(true);
+      if (value) sessionStorage.setItem("player", JSON.stringify({ username, userId }));
+      setPlayer({ username, userId });
       window.location.hash = "rooms";
     }} />;
   }
 
   return (
-    <main>
-      <h1>Cờ Tướng Online</h1>
+    <main className="club">
+      <header><h1><span>帥</span> Cờ Tướng Online</h1>
       <nav aria-label="Điều hướng chính">
         {pages.map((page) => (
           <a
@@ -55,11 +57,11 @@ export default function App() {
           </a>
         ))}
         <button onClick={logout}>Đăng xuất</button>
-      </nav>
-      <section>
+      </nav></header>
+      {active.href === "#rooms" ? <RoomsPage player={player} /> : <section>
         <h2>{active.title}</h2>
-        {active.href === "#rooms" ? <RoomsPage /> : <PlaceholderPage />}
-      </section>
+        <PlaceholderPage />
+      </section>}
     </main>
   );
 }
