@@ -77,8 +77,48 @@ public static class GeneralRules
         return false;
     }
 
+    /// <summary>Tướng phe color có đang bị chiếu không, tức là đối phương có thể ăn Tướng ở lượt kế tiếp.</summary>
+    public static bool IsInCheck(Board board, PieceColor color)
+    {
+        var general = FindGeneral(board, color);
+        return general != null && IsAttacked(board, general.Row, general.Col, color);
+    }
+
+    /// <summary>
+    /// Sau nước đi move, Tướng cùng phe với quân vừa đi có bị chiếu hoặc bị lộ mặt không.
+    /// Thử trên bản sao nên không làm thay đổi bàn cờ của phòng.
+    /// Bàn cờ chưa đặt Tướng phe đó (ví dụ trong unit test) thì coi như không vi phạm.
+    /// </summary>
+    internal static bool LeavesOwnGeneralInCheck(Board board, Move move)
+    {
+        var piece = board.GetPiece(move.From.Row, move.From.Col);
+        if (piece == null) return false;
+
+        var after = CopyBoard(board);
+        after.SetPiece(move.From.Row, move.From.Col, null);
+        after.SetPiece(move.To.Row, move.To.Col, piece);
+
+        if (IsFacingGeneral(after)) return true;
+
+        return IsInCheck(after, piece.Color);
+    }
+
+    private static Position? FindGeneral(Board board, PieceColor color)
+    {
+        for (int r = 0; r < Board.Rows; r++)
+            for (int c = 0; c < Board.Cols; c++)
+            {
+                var p = board.GetPiece(r, c);
+                if (p != null && p.Type == PieceType.General && p.Color == color)
+                    return new Position(r, c);
+            }
+        return null;
+    }
+
     // Tướng phe color đứng ở (row, col) có bị quân đối phương ăn ở lượt kế tiếp không.
     // Sĩ và Tượng không qua sông nên không bao giờ chiếu được Tướng đối phương.
+    // Xe và Pháo dùng nước đi chưa lọc: quân đang bị ghim vẫn chiếu được, và tránh gọi lặp vô hạn.
+    // Khi luật Mã (SPAC-36) cũng lọc như vậy thì dòng Horse bên dưới phải đổi sang nước đi chưa lọc.
     private static bool IsAttacked(Board board, int row, int col, PieceColor color)
     {
         for (int r = 0; r < Board.Rows; r++)
@@ -90,9 +130,9 @@ public static class GeneralRules
 
                 bool attacks = enemy.Type switch
                 {
-                    PieceType.Chariot => ChariotRules.IsValidMove(board, r, c, row, col),
+                    PieceType.Chariot => Reaches(ChariotRules.GeneratePseudoMoves(board, r, c), row, col),
                     PieceType.Horse => HorseRules.IsValidMove(board, r, c, row, col),
-                    PieceType.Cannon => CannonRules.IsValidMove(board, r, c, row, col),
+                    PieceType.Cannon => Reaches(CannonRules.GeneratePseudoMoves(board, r, c), row, col),
                     PieceType.Soldier => SoldierAttacks(r, c, enemy.Color, row, col),
                     _ => false
                 };
@@ -101,6 +141,9 @@ public static class GeneralRules
         }
         return false;
     }
+
+    private static bool Reaches(List<Move> moves, int row, int col)
+        => moves.Any(m => m.To.Row == row && m.To.Col == col);
 
     // Tốt ăn thẳng về phía trước (Đỏ: hàng tăng, Đen: hàng giảm) hoặc ăn ngang.
     // Tốt đứng cùng hàng với Tướng đối phương thì chắc chắn đã qua sông nên không cần kiểm tra sông.
