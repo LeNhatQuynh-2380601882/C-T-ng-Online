@@ -1,6 +1,7 @@
 using CoTuong.Api.Hubs;
 using CoTuong.Api.Services;
 using CoTuong.Data;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -46,7 +47,31 @@ builder.Services.AddHostedService<UnverifiedAccountCleanupHostedService>();
 builder.Services.AddScoped<IGameRoomReader, GameRoomReader>();
 builder.Services.AddScoped<GameService>();
 
+// SPAC-15, SPAC-16, SPAC-28, SPAC-30: đăng ký, OTP, đăng nhập JWT, quên/đổi mật khẩu và hồ sơ cá nhân
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
+builder.Services
+    .AddOptions<JwtOptions>()
+    .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
+    .Validate(
+        JwtTokenService.HasValidSecret,
+        $"Thiếu cấu hình bảo mật JWT: vui lòng thiết lập 'Jwt:SecretKey' (hoặc biến môi trường 'Jwt__SecretKey' / '{JwtOptions.SecretEnvVarName}') với độ dài tối thiểu {JwtOptions.MinSecretByteLength} byte.")
+    .ValidateOnStart();
+builder.Services.AddScoped<IAuthUserRepository, EfAuthUserRepository>();
+builder.Services.AddScoped<IActiveMatchChecker, EfActiveMatchChecker>();
+builder.Services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+builder.Services.AddSingleton<IAuthEmailSender, SmtpAuthEmailSender>();
+builder.Services.AddSingleton<IAuthSecurityStateStore, InMemoryAuthSecurityStateStore>();
+builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
+builder.Services
+    .AddAuthentication(JwtBearerAuthHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, JwtBearerAuthHandler>(JwtBearerAuthHandler.SchemeName, null);
+builder.Services.AddAuthorization();
+
 var app = builder.Build();
+
+app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<RoomHub>("/hubs/room");
