@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CoTuong.Engine", "CoTuong.E
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CoTuong.Engine.Tests", "CoTuong.Engine.Tests\CoTuong.Engine.Tests.csproj", "{08CE5BA3-5F1D-427D-A157-21684744A920}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CoTuong.Api.Tests", "CoTuong.Api.Tests\CoTuong.Api.Tests.csproj", "{866E8C81-8DE4-41DE-90EB-D53ADEEAFA60}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -69,6 +71,18 @@ Global
 		{08CE5BA3-5F1D-427D-A157-21684744A920}.Release|x64.Build.0 = Release|Any CPU
 		{08CE5BA3-5F1D-427D-A157-21684744A920}.Release|x86.ActiveCfg = Release|Any CPU
 		{08CE5BA3-5F1D-427D-A157-21684744A920}.Release|x86.Build.0 = Release|Any CPU
+		{866E8C81-8DE4-41DE-90EB-D53ADEEAFA60}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{866E8C81-8DE4-41DE-90EB-D53ADEEAFA60}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{866E8C81-8DE4-41DE-90EB-D53ADEEAFA60}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{866E8C81-8DE4-41DE-90EB-D53ADEEAFA60}.Debug|x64.Build.0 = Debug|Any CPU
+		{866E8C81-8DE4-41DE-90EB-D53ADEEAFA60}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{866E8C81-8DE4-41DE-90EB-D53ADEEAFA60}.Debug|x86.Build.0 = Debug|Any CPU
+		{866E8C81-8DE4-41DE-90EB-D53ADEEAFA60}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{866E8C81-8DE4-41DE-90EB-D53ADEEAFA60}.Release|Any CPU.Build.0 = Release|Any CPU
+		{866E8C81-8DE4-41DE-90EB-D53ADEEAFA60}.Release|x64.ActiveCfg = Release|Any CPU
+		{866E8C81-8DE4-41DE-90EB-D53ADEEAFA60}.Release|x64.Build.0 = Release|Any CPU
+		{866E8C81-8DE4-41DE-90EB-D53ADEEAFA60}.Release|x86.ActiveCfg = Release|Any CPU
+		{866E8C81-8DE4-41DE-90EB-D53ADEEAFA60}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

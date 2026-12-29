@@ -28,10 +28,29 @@ builder.Services.AddSingleton<IRoomLobbyRealtimeNotifier>(sp => sp.GetRequiredSe
 builder.Services.AddScoped<RoomManagementService>();
 builder.Services.AddScoped<RoomLobbyService>();
 
+// SPAC-22: lưu trữ bàn cờ theo phòng trong vùng nhớ đệm + sao lưu FEN khôi phục sự cố
+builder.Services.AddSingleton<IRoomBoardSnapshotStore>(
+    new FileRoomBoardSnapshotStore(Path.Combine(builder.Environment.ContentRootPath, "App_Data", "room-boards")));
+builder.Services.AddSingleton<IRoomBoardCache, InMemoryRoomBoardCache>();
+builder.Services.AddHostedService<RoomBoardCacheCleanupService>();
+
+// SPAC-17: schedule quét theo lô và xóa tài khoản chưa kích hoạt sau 24h + dọn phiên OTP
+builder.Services.Configure<UnverifiedAccountCleanupOptions>(
+    builder.Configuration.GetSection(UnverifiedAccountCleanupOptions.SectionName));
+builder.Services.AddSingleton<IOtpSessionStore>(InMemoryOtpSessionStore.Shared);
+builder.Services.AddScoped<IUnverifiedAccountRepository, EfUnverifiedAccountRepository>();
+builder.Services.AddSingleton<IActivationReminderSender, LoggingActivationReminderSender>();
+builder.Services.AddHostedService<UnverifiedAccountCleanupHostedService>();
+
+// SPAC-25, SPAC-20: ván cờ theo phòng, bàn cờ giữ trong IRoomBoardCache của SPAC-22
+builder.Services.AddScoped<IGameRoomReader, GameRoomReader>();
+builder.Services.AddScoped<GameService>();
+
 var app = builder.Build();
 
 app.MapControllers();
 app.MapHub<RoomHub>("/hubs/room");
+app.MapHub<GameHub>("/hubs/game");
 app.MapGet("/", () => "Co Tuong API is running");
 app.MapHealthChecks("/api/health");
 

@@ -42,14 +42,7 @@ public class RoomCleanupService : BackgroundService
                     invite.Status = "DECLINED";
                 }
 
-                // SPAC-17: xóa tài khoản chưa kích hoạt sau 24h
-                var deadUsers = await db.Users
-                    .Where(u => !u.IsVerified &&
-                                u.CreatedAt < DateTimeOffset.UtcNow.AddHours(-24))
-                    .ToListAsync(stoppingToken);
-                db.Users.RemoveRange(deadUsers);
-
-                if (idleRooms.Count > 0 || expiredInvites.Count > 0 || deadUsers.Count > 0)
+                if (idleRooms.Count > 0 || expiredInvites.Count > 0)
                 {
                     await db.SaveChangesAsync(stoppingToken);
                 }
