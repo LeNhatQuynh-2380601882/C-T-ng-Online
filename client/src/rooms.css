@@ -77,6 +77,7 @@
 .club .actions { justify-content: flex-end; margin-top: 24px; }
 .seats { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; text-align: center; margin: 28px 0; }
 .seat { padding: 28px 6px; }
+.seat h3 { font-family: inherit; }
 .seats b { font: italic bold 26px Georgia, serif; color: #b28e62; }
 .piece {
   display: grid; place-items: center; width: 90px; height: 90px; border-radius: 50%;
