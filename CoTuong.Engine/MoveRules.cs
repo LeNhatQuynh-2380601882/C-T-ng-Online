@@ -7,7 +7,7 @@ namespace CoTuong.Engine;
 public static class MoveRules
 {
     // Luật quân nào xong thì thêm một dòng vào đây.
-    // Còn thiếu: Tốt (SPAC-38).
+    // Đã đủ các loại quân.
     private static readonly Dictionary<PieceType, Func<Board, int, int, List<Move>>> Generators = new()
     {
         [PieceType.General] = GeneralRules.GenerateMoves,
@@ -15,7 +15,8 @@ public static class MoveRules
         [PieceType.Elephant] = ElephantRules.GenerateMoves,
         [PieceType.Horse] = HorseRules.GenerateMoves,
         [PieceType.Chariot] = ChariotRules.GenerateMoves,
-        [PieceType.Cannon] = CannonRules.GenerateMoves
+        [PieceType.Cannon] = CannonRules.GenerateMoves,
+        [PieceType.Soldier] = SoldierRules.GenerateMoves
     };
 
     /// <summary>Luật của loại quân này đã có trong Engine chưa.</summary>
