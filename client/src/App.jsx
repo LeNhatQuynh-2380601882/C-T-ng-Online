@@ -1,7 +1,9 @@
 ﻿import { useEffect, useState } from "react";
 import RoomsPage from "./pages/RoomsPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
+import AuthPage from "./pages/AuthPage";
 import "../style.css";
+import "./auth.css";
 
 const pages = [
   { href: "#home", title: "Trang chủ" },
@@ -15,6 +17,14 @@ function currentPage() {
 }
 
 export default function App() {
+  const [player, setPlayer] = useState(() => sessionStorage.getItem("jwt") && JSON.parse(sessionStorage.getItem("player")));
+  function logout() {
+    sessionStorage.removeItem("jwt");
+    sessionStorage.removeItem("player");
+    setPlayer(null);
+    window.location.hash = "login";
+  }
+
   const [active, setActive] = useState(currentPage);
 
   useEffect(() => {
@@ -23,9 +33,19 @@ export default function App() {
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
 
+  if (!player) {
+    return <AuthPage onLogin={({ token, jwt, accessToken, username, userId }) => {
+      const value = token || jwt || accessToken;
+      if (value) sessionStorage.setItem("jwt", value);
+      if (value) sessionStorage.setItem("player", JSON.stringify({ username, userId }));
+      setPlayer({ username, userId });
+      window.location.hash = "rooms";
+    }} />;
+  }
+
   return (
-    <main>
-      <h1>Cờ Tướng Online</h1>
+    <main className="club">
+      <header><h1><span>帥</span> Cờ Tướng Online</h1>
       <nav aria-label="Điều hướng chính">
         {pages.map((page) => (
           <a
@@ -36,11 +56,12 @@ export default function App() {
             {page.title}
           </a>
         ))}
-      </nav>
-      <section>
+        <button onClick={logout}>Đăng xuất</button>
+      </nav></header>
+      {active.href === "#rooms" ? <RoomsPage player={player} /> : <section>
         <h2>{active.title}</h2>
-        {active.href === "#rooms" ? <RoomsPage /> : <PlaceholderPage />}
-      </section>
+        <PlaceholderPage />
+      </section>}
     </main>
   );
 }
