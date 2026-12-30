@@ -156,6 +156,75 @@ namespace CoTuong.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CoTuong.Data.SavedGame", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int?>("BlackTimeRemainingMs")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                    b.Property<string>("Fen")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("InitialFen")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("MovesJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("RedTimeRemainingMs")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Result")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("SAVED");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("SavedGames", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SavedGames_Result", "[Result] IS NULL OR [Result] IN ('WIN','LOSS','DRAW')");
+
+                            t.HasCheckConstraint("CK_SavedGames_Status", "[Status] IN ('SAVED','COMPLETED')");
+                        });
+                });
+
             modelBuilder.Entity("CoTuong.Data.User", b =>
                 {
                     b.Property<long>("Id")
@@ -252,6 +321,15 @@ namespace CoTuong.Data.Migrations
                     b.Navigation("Invitee");
 
                     b.Navigation("Room");
+                });
+
+            modelBuilder.Entity("CoTuong.Data.SavedGame", b =>
+                {
+                    b.HasOne("CoTuong.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

@@ -49,3 +49,30 @@ public class RoomInvite
     public Room? Room { get; set; }
     public User? Invitee { get; set; }
 }
+
+/// <summary>Ván đã lưu hoặc ván đã kết thúc của một người chơi (SPAC-44).</summary>
+public class SavedGame
+{
+    public long Id { get; set; }
+    public long UserId { get; set; }
+    public string Name { get; set; } = "";
+
+    /// <summary>Thế cờ hiện tại.</summary>
+    public string Fen { get; set; } = "";
+
+    /// <summary>Thế cờ trước nước đi đầu tiên trong danh sách, dùng để replay.</summary>
+    public string? InitialFen { get; set; }
+
+    public string? MovesJson { get; set; }
+    public int? RedTimeRemainingMs { get; set; }
+    public int? BlackTimeRemainingMs { get; set; }
+
+    /// <summary>SAVED hoặc COMPLETED.</summary>
+    public string Status { get; set; } = "SAVED";
+
+    /// <summary>WIN, LOSS, DRAW theo góc nhìn của UserId; null khi ván chưa kết thúc.</summary>
+    public string? Result { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}

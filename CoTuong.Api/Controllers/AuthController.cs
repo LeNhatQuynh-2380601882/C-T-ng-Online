@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using CoTuong.Api.Dtos;
+using CoTuong.Api.Services;
 using CoTuong.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +17,13 @@ public class AuthController : ControllerBase
     private readonly AppDbContext _db;
     private static readonly ConcurrentDictionary<string, (string Otp, DateTimeOffset At, int Wrong)> Otps = new();
 
-    public AuthController(AppDbContext db) => _db = db;
+    private readonly JwtTokenService _jwt;
+
+    public AuthController(AppDbContext db, JwtTokenService jwt)
+    {
+        _db = db;
+        _jwt = jwt;
+    }
 
     private static readonly Regex UsernameRegex = new(@"^[A-Za-z0-9_]{6,30}$", RegexOptions.Compiled);
     private static readonly Regex PasswordRegex = new(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,64}$", RegexOptions.Compiled);
@@ -73,7 +80,7 @@ public class AuthController : ControllerBase
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Username == req.Username);
         if (user is null || Sha256(req.Password) != user.PasswordHash) return Unauthorized(new { error = "Sai tai khoan hoac mat khau" });
         if (!user.IsVerified) return StatusCode(403, new { error = "Tai khoan chua duoc kich hoat" });
-        return Ok(new { userId = user.Id, username = user.Username, fullName = user.FullName, message = "Dang nhap thanh cong" });
+        return Ok(new { userId = user.Id, username = user.Username, fullName = user.FullName, message = "Dang nhap thanh cong", accessToken = _jwt.CreateToken(user.Id) });
     }
 
     // SPAC-52: quên mật khẩu → gửi OTP

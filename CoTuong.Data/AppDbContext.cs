@@ -9,6 +9,7 @@ public class AppDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<RoomInvite> RoomInvites => Set<RoomInvite>();
+    public DbSet<SavedGame> SavedGames => Set<SavedGame>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -62,6 +63,25 @@ public class AppDbContext : DbContext
             e.HasOne(i => i.Invitee).WithMany().HasForeignKey(i => i.InviteeId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(i => new { i.RoomId, i.InviteeId }).IsUnique();
             e.HasIndex(i => new { i.InviteeId, i.Status });
+        });
+
+        // SPAC-44: ván đã lưu và lịch sử đấu
+        modelBuilder.Entity<SavedGame>(e =>
+        {
+            e.ToTable("SavedGames");
+            e.HasCheckConstraint("CK_SavedGames_Status", "[Status] IN ('SAVED','COMPLETED')");
+            e.HasCheckConstraint("CK_SavedGames_Result", "[Result] IS NULL OR [Result] IN ('WIN','LOSS','DRAW')");
+            e.HasKey(g => g.Id);
+            e.Property(g => g.Name).HasMaxLength(100).IsRequired();
+            e.Property(g => g.Fen).HasMaxLength(500).IsRequired();
+            e.Property(g => g.InitialFen).HasMaxLength(500);
+            e.Property(g => g.Status).HasMaxLength(20).IsRequired().HasDefaultValue("SAVED");
+            e.Property(g => g.Result).HasMaxLength(10);
+            e.Property(g => g.CreatedAt).HasColumnType("datetimeoffset").HasDefaultValueSql("SYSDATETIMEOFFSET()");
+            e.Property(g => g.UpdatedAt).HasColumnType("datetimeoffset").HasDefaultValueSql("SYSDATETIMEOFFSET()");
+            e.HasOne<User>().WithMany().HasForeignKey(g => g.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(g => g.UserId);
+            e.HasIndex(g => g.Status);
         });
     }
 }

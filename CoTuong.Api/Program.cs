@@ -1,12 +1,24 @@
 using CoTuong.Api.Hubs;
 using CoTuong.Api.Services;
 using CoTuong.Data;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Development.Local.json", optional: true);
 builder.Services.AddControllers();
 builder.Services.AddSignalR();
+
+// SPAC-44: xác thực bằng JWT Bearer. Chỉ endpoint có [Authorize] mới bắt buộc token
+var jwt = new JwtTokenService(builder.Configuration);
+builder.Services.AddSingleton(jwt);
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false; // giữ nguyên claim "sub", không đổi sang NameIdentifier
+        options.TokenValidationParameters = jwt.ValidationParameters;
+    });
+builder.Services.AddAuthorization();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -47,6 +59,12 @@ builder.Services.AddScoped<IGameRoomReader, GameRoomReader>();
 builder.Services.AddScoped<GameService>();
 
 var app = builder.Build();
+
+if (jwt.UsesTemporaryKey)
+    app.Logger.LogWarning("Chưa cấu hình Jwt:Key, đang dùng khóa tạm: token sẽ mất hiệu lực khi khởi động lại.");
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<RoomHub>("/hubs/room");
